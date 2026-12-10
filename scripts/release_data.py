@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The December release's data steps on trove_prod, in one command (docs/notes/release-2026-12.md, steps 3–7).
+"""The December release's data steps on trove_prod, in one command (docs/notes/release-2026-12.md, steps 3-7).
 
     python3 scripts/release_data.py             # back up, then every dry run, then one summary; writes nothing
     python3 scripts/release_data.py --write     # back up again, then every write, in order, stopping at a failure
@@ -51,7 +51,9 @@ def environment() -> dict[str, str]:
     if "MONGODB_URI" not in os.environ:
         prod = ROOT / ".env.prod"
         if not prod.exists():
-            sys.exit("No .env.prod. Save the production MONGODB_URI there first (docs/notes/release-2026-12.md).")
+            sys.exit(
+                "No .env.prod. Save the production MONGODB_URI there first (docs/notes/release-2026-12.md)."
+            )
         for line in prod.read_text().splitlines():
             key, _, value = line.partition("=")
             if key.strip() == "MONGODB_URI" and value.strip():
@@ -70,7 +72,10 @@ def python(code: str, env: dict[str, str], *args: str) -> subprocess.CompletedPr
     """Run a few lines inside the API's environment, where pymongo and the settings live."""
     return subprocess.run(
         ["uv", "run", "--no-sync", "python", "-c", code, *args],
-        cwd=ROOT / "api", env=env, text=True, capture_output=True,
+        cwd=ROOT / "api",
+        env=env,
+        text=True,
+        capture_output=True,
     )
 
 
@@ -174,8 +179,10 @@ def backup(env: dict[str, str]) -> Path:
 def main() -> int:
     write = "--write" in sys.argv
     env = environment()
-    print(f"Cluster {host(env['MONGODB_URI'])}, database {DATABASE}, {'WRITING' if write else 'dry run'}.\n",
-          flush=True)
+    print(
+        f"Cluster {host(env['MONGODB_URI'])}, database {DATABASE}, {'WRITING' if write else 'dry run'}.\n",
+        flush=True,
+    )
 
     if "--restore" in sys.argv:
         folder = Path(sys.argv[sys.argv.index("--restore") + 1]).expanduser()
@@ -196,11 +203,14 @@ def main() -> int:
             print(f"\n== {name}: no dry run (see the summary's count)")
             continue
         args = [*(write_args if write else dry_args), *([] if REHEARSAL else ["--live"])]
-        print(f"\n== {name}: {script} {' '.join(a if a != str(VEALE) else 'docs/notes/veale-alumni/books' for a in args)}")
+        print(
+            f"\n== {name}: {script} {' '.join(a if a != str(VEALE) else 'docs/notes/veale-alumni/books' for a in args)}"
+        )
         for attempt in (1, 2):
             # One retry: an overloaded or dropped AI call stops a whole step, and every step is safe to rerun.
-            result = subprocess.run([sys.executable, str(SCRIPTS / script), *args], env=env, text=True,
-                                    capture_output=True)
+            result = subprocess.run(
+                [sys.executable, str(SCRIPTS / script), *args], env=env, text=True, capture_output=True
+            )
             if not result.returncode or attempt == 2:
                 break
             print(f"(failed, exit {result.returncode}; trying once more)", flush=True)
@@ -209,8 +219,10 @@ def main() -> int:
         shown = lines if len(lines) <= 25 else [*lines[:10], f"... {len(lines) - 20} lines ...", *lines[-10:]]
         print("\n".join(shown), flush=True)
         if result.returncode:
-            print(f"\nStopped: {name} failed (exit {result.returncode}). Earlier steps are saved; each is safe to "
-                  f"run again. To undo everything: python3 scripts/release_data.py --restore <the backup above>")
+            print(
+                f"\nStopped: {name} failed (exit {result.returncode}). Earlier steps are saved; each is safe to "
+                f"run again. To undo everything: python3 scripts/release_data.py --restore <the backup above>"
+            )
             return 1
 
     after = run(SUMMARY, env, *(["--drop-invites"] if write else []))
