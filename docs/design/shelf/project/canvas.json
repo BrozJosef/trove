@@ -2030,6 +2030,14 @@
       "w": 1760,
       "x": 1880,
       "y": 0
+    },
+    "SearchRefine.dc.html": {
+      "h": 2804,
+      "page": "search",
+      "title": "Librarian search · the question beside the books",
+      "w": 1760,
+      "x": 22560,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -2450,7 +2458,8 @@
     "CoverNames.dc.html",
     "CoverNamesFix.dc.html",
     "CoverNamesRule.dc.html",
-    "BrandMore.dc.html"
+    "BrandMore.dc.html",
+    "SearchRefine.dc.html"
   ],
   "pages": [
     {
