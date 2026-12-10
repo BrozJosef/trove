@@ -8,7 +8,7 @@ const options = [
   { label: "Staying", token: "Staying", book_ids: ["b", "c"] },
   { label: "Leaving", token: "Leaving", book_ids: ["c"] },
 ];
-const asked = { type: "question", need_token: "pre-med" } as const;
+const asked = { type: "refine", need_token: "pre-med" } as const;
 
 function show(question: Question) {
   const onAnswer = vi.fn();
@@ -44,6 +44,14 @@ describe("QuestionPanel", () => {
       short: "Getting in",
       bookIds: ["a"],
     });
+  });
+
+  it("closes by its × or Esc, answering nothing (the books it refines stay up)", () => {
+    const { onAnswer, onDismiss } = show({ question: "Which part?", kind: "choose", options, ...asked });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+    expect(onAnswer).not.toHaveBeenCalled();
   });
 
   it("turns Something else into a field whose answer brings no books forward", () => {

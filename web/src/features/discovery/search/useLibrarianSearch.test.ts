@@ -2,7 +2,13 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StreamEvent } from "../../../api/stream";
 import { StreamError } from "../../../api/stream";
-import { ASK_AFTER_MS, LOOKING_AFTER_MS, MAX_NEED, useLibrarianSearch } from "./useLibrarianSearch";
+import {
+  ASK_AFTER_MS,
+  FILLER_ASK_MS,
+  LOOKING_AFTER_MS,
+  MAX_NEED,
+  useLibrarianSearch,
+} from "./useLibrarianSearch";
 
 // /status, as the test says: `back.call()` is the Librarian coming back while the search waits for them.
 const back = vi.hoisted(() => ({ waiting: false, call: () => undefined as void }));
@@ -166,14 +172,18 @@ describe("useLibrarianSearch", () => {
       options: [{ label: "The very start", token: "The start", book_ids: ["b2"] }],
     };
     const { ask } = librarian([
-      { event: "question", data: question },
-      { event: "done", data: { decision: "ask" } },
+      pick("b1"),
+      { event: "refine", data: question },
+      { event: "done", data: { decision: "answer" } },
     ]);
     const { result } = renderHook(() => useLibrarianSearch({ ask, words: none }));
     act(() => result.current.setText("changing careers"));
     act(() => result.current.submit());
     await settle();
-    expect(result.current.phase).toBe("question");
+    // Books first (Josef, 2026-12-10): the question sits beside the answer, never instead of it.
+    expect(result.current.phase).toBe("answer");
+    expect(result.current.picks.map((p) => p.book_id)).toEqual(["b1"]);
+    expect(result.current.question?.question).toBe("Which part?");
 
     const given = { reply: "The very start", label: "The very start", short: "The start", bookIds: ["b2"] };
     act(() => result.current.answer(given));
@@ -192,6 +202,29 @@ describe("useLibrarianSearch", () => {
     expect(result.current.tokens).toEqual([]);
     expect(result.current.favoured).toEqual([]);
     expect(ask.mock.calls[2]?.[1]).toEqual({ need: "changing careers", threads: [] });
+  });
+
+  it("closing the refine question keeps the books and their reasons", async () => {
+    const question = {
+      question: "Which part?",
+      kind: "choose",
+      need_token: "changing careers",
+      options: [{ label: "The very start", token: "The start", book_ids: ["b2"] }],
+    };
+    const { ask } = librarian([
+      pick("b1"),
+      { event: "refine", data: question },
+      { event: "done", data: { decision: "answer" } },
+    ]);
+    const { result } = renderHook(() => useLibrarianSearch({ ask, words: none }));
+    act(() => result.current.setText("changing careers"));
+    act(() => result.current.submit());
+    await settle();
+    act(() => result.current.dismissQuestion());
+    expect(result.current.question).toBeNull();
+    expect(result.current.phase).toBe("answer");
+    expect(result.current.picks.map((p) => p.book_id)).toEqual(["b1"]);
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 
   it("narrows by a chosen thread, in the word match and for the Librarian", async () => {
@@ -460,26 +493,93 @@ describe("useLibrarianSearch", () => {
     expect(result.current.open).toBe(false);
   });
 
-  it('doesn\'t ask the Librarian on a pause after a common word, like "learning "', async () => {
-    const words = vi.fn(async (need: string) => ({
-      book_ids: ["b1"],
-      threads: [],
-      open: need.trim() === "learning",
-    }));
-    const { ask } = librarian([{ event: "done", data: { decision: "nothing" } }]);
-    const { result } = renderHook(() => useLibrarianSearch({ ask, words }));
-    act(() => result.current.setText("learning "));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(ASK_AFTER_MS + 100);
+  describe("when the Librarian is asked (Josef 2026-12-10)", () => {
+    const answered = () => librarian([pick("b1"), { event: "done", data: { decision: "answer" } }]).ask;
+
+    it("asks on Enter at once", async () => {
+      const ask = answered();
+      const { result } = renderHook(() => useLibrarianSearch({ ask, words: none }));
+      act(() => result.current.setText("startup advice"));
+      act(() => result.current.submit());
+      expect(ask).toHaveBeenCalledTimes(1);
     });
-    expect(ask).not.toHaveBeenCalled();
-    expect(result.current.phase).toBe("typing");
-    // An unfinished word is the member done typing: a pause asks.
-    act(() => result.current.setText("learning to code"));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(ASK_AFTER_MS + 100);
+
+    it("asks a second after typing stops on a normal word", async () => {
+      const ask = answered();
+      const { result } = renderHook(() => useLibrarianSearch({ ask, words: none }));
+      act(() => result.current.setText("startup advice"));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ASK_AFTER_MS - 50);
+      });
+      expect(ask).not.toHaveBeenCalled();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(ask).toHaveBeenCalledTimes(1);
     });
-    expect(ask).toHaveBeenCalledTimes(1);
+
+    it('waits two seconds when the last word is a filler word, like "help me with"', async () => {
+      const ask = answered();
+      const { result } = renderHook(() => useLibrarianSearch({ ask, words: none }));
+      act(() => result.current.setText("advice on the"));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ASK_AFTER_MS + 100);
+      });
+      expect(ask).not.toHaveBeenCalled();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FILLER_ASK_MS - ASK_AFTER_MS);
+      });
+      expect(ask).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks nothing new for an edit of spaces, punctuation or capitals, and the call keeps going", async () => {
+      const { ask, calls } = librarian([pick("b1"), { event: "done", data: { decision: "answer" } }]);
+      const words = vi.fn(async (need: string) => ({ book_ids: [need], threads: [] }));
+      const { result } = renderHook(() => useLibrarianSearch({ ask, words }));
+      act(() => result.current.setText("startup advice"));
+      act(() => result.current.submit());
+      for (const edit of ["startup advice ", "Startup advice", "startup advice?", "startup  advice!"]) {
+        act(() => result.current.setText(edit));
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(FILLER_ASK_MS + 100);
+        });
+      }
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(calls[0]?.signal?.aborted).toBe(false);
+      // The word match still follows every key.
+      expect(words).toHaveBeenLastCalledWith("startup  advice!", [], expect.anything());
+      await settle();
+      expect(result.current.picks.map((p) => p.book_id)).toEqual(["b1"]);
+      // A real change of words asks again.
+      act(() => result.current.setText("startup advice for founders"));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ASK_AFTER_MS + 50);
+      });
+      expect(ask).toHaveBeenCalledTimes(2);
+    });
+
+    it("drops the running call when the words change", async () => {
+      const { ask, calls } = librarian([pick("b1")]);
+      const { result } = renderHook(() => useLibrarianSearch({ ask, words: none }));
+      act(() => result.current.setText("startup advice"));
+      act(() => result.current.submit());
+      act(() => result.current.setText("startup advise"));
+      expect(calls[0]?.signal?.aborted).toBe(true);
+    });
+
+    it("shows the Librarian looking a little after the ask, not after the last key", async () => {
+      const ask = vi.fn<Ask>(() => new Promise(() => {}));
+      const { result } = renderHook(() => useLibrarianSearch({ ask, words: none }));
+      act(() => result.current.setText("startup advice"));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ASK_AFTER_MS + LOOKING_AFTER_MS - 50);
+      });
+      expect(result.current.looking).toBe(false);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(result.current.looking).toBe(true);
+    });
   });
 
   describe("clearing the field (Josef 2026-12-08)", () => {

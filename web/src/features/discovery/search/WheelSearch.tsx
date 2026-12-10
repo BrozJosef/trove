@@ -77,13 +77,10 @@ const OPEN_APART = 40;
 const HELLO_AFTER = 200;
 const LINE_OUT_MS = 160;
 const WRITE_HOLD = 600;
-const CURIOUS_MS = 400;
 const PANEL_MS = 320;
 const MARK_LAND = 120;
 const REVEAL_MS = 260;
 const CLOSE_MS = 240;
-/** The answer folds into the field's token (its own 280ms rise) before the panel closes. */
-const FOLD_MS = 280;
 const RISE_MS = 520;
 /** When the 3D book takes over the pick's rise from the flat one: about a third of the way, while it still moves. */
 const HANDOFF_MS = 180;
@@ -397,7 +394,6 @@ export function WheelSearch({
   const dragged = useRef(false);
   const [dragging, setDragging] = useState(false);
   const [lifted, setLifted] = useState<Set<string>>(new Set());
-  const [hushed, setHushed] = useState(false);
   const [words, setWords] = useState<Words>("hidden");
   const [chevrons, setChevrons] = useState(false);
   const [hello, setHello] = useState<"off" | "on" | "out">("off");
@@ -411,6 +407,9 @@ export function WheelSearch({
   // The question is the director's own while it shows: answering or Esc clears the search's at once, and the
   // panel still has its exit to play (QC 2026-12-07).
   type Asked = NonNullable<Search["question"]>;
+  // The best book is up and the spectacles have parked: the refine question may open.
+  const [settled, setSettled] = useState(false);
+  const parkedWithNote = useRef(false);
   const [question, setQuestion] = useState<{
     open: boolean;
     closing: boolean;
@@ -418,8 +417,6 @@ export function WheelSearch({
     exiting?: boolean;
     asked?: Asked | null;
   }>({ open: false, closing: false, words: false });
-  const askedRef = useRef(search.question);
-  askedRef.current = search.question;
   const keyCount = useRef(0);
   const freshKey = useCallback((id: string) => `${id}~${++keyCount.current}`, []);
 
@@ -725,9 +722,9 @@ export function WheelSearch({
   const gather = useRef<ReturnType<typeof setTimeout>>(undefined);
   const lastText = useRef(search.text);
   const lastChips = useRef(chipsKey(search.tokens));
-  const scene = useRef<
-    "opening" | "hello" | "typing" | "writing" | "asking" | "answered" | "rising" | "up" | "nothing" | "away"
-  >("opening");
+  const scene = useRef<"opening" | "hello" | "typing" | "writing" | "rising" | "up" | "nothing" | "away">(
+    "opening",
+  );
   /** The Librarian is away (search.phase "away"): the word match's best is up with no note, and the spectacles doze
    * at the field's end, with no line (Josef, 2026-12-07). */
   const dozing = useRef(false);
@@ -805,11 +802,11 @@ export function WheelSearch({
     lastText.current = search.text;
     // A chip added or taken out is a new search, as a key is; an answer joining the field is the question's own step.
     const chips = chipsKey(search.tokens);
-    const chipsChanged = chips !== lastChips.current && !["asking", "answered"].includes(scene.current);
+    const chipsChanged = chips !== lastChips.current;
     lastChips.current = chips;
     const empty = !search.text.trim() && !search.tokens.length;
     if (textChanged || chipsChanged) {
-      if (["up", "rising", "nothing", "asking", "answered", "away"].includes(scene.current)) backToWheel();
+      if (["up", "rising", "nothing", "away"].includes(scene.current)) backToWheel();
       if (empty) {
         // Cleared (deleted, cut, or the last chip out): nothing is being read and nothing asked, so the Librarian is
         // back where search opened, listening under the opening line (Josef 2026-12-08).
@@ -841,7 +838,7 @@ export function WheelSearch({
         }, STILL_MS);
       }
     }
-    if (scene.current !== "typing" && scene.current !== "hello" && scene.current !== "answered") return;
+    if (scene.current !== "typing" && scene.current !== "hello") return;
     clearTimeout(gather.current);
     const since = performance.now() - lastMove.current;
     const apply = () => {
@@ -866,11 +863,7 @@ export function WheelSearch({
         if (scene.current === "typing") play("nod", "listen");
       }, STILL_MS);
     };
-    // After an answer, the wheel turns to its group only once the panel has closed.
-    const wait = Math.max(
-      since < GATHER_MS ? GATHER_MS - since : 0,
-      scene.current === "answered" ? answeredAt.current + FOLD_MS + CLOSE_MS - performance.now() : 0,
-    );
+    const wait = since < GATHER_MS ? GATHER_MS - since : 0;
     if (wait > 0) gather.current = setTimeout(apply, wait);
     else apply();
   }, [search.text, search.tokens, target]);
@@ -900,11 +893,6 @@ export function WheelSearch({
       play("listen");
       return;
     }
-    if (phase === "typing" && scene.current === "answered" && search.resting) {
-      scene.current = "rising";
-      at(Math.max(0, answeredUntil.current - performance.now()), () => rise(null));
-      return;
-    }
     // Reading, or an answer quick enough to skip it: the Librarian writes first, and holds it.
     if (phase !== "typing" && scene.current === "typing") {
       clear();
@@ -916,39 +904,19 @@ export function WheelSearch({
       play("write");
       if (phase === "reading") return;
     }
-    // A question opens whenever it comes (Josef 2026-12-09: he hardly ever saw one): after the Librarian's writing
-    // as before, once an answered question's panel has closed (the Librarian asking again), or from a book up top
-    // or "nothing fits", which go back to the wheel first.
-    if (phase === "question" && search.question && scene.current !== "asking") {
-      let hold = 0;
-      if (scene.current === "writing")
-        hold = Math.max(0, WRITE_HOLD - (performance.now() - writeSince.current));
-      else if (scene.current === "answered") hold = Math.max(0, answeredUntil.current - performance.now());
-      else if (scene.current !== "typing" && scene.current !== "hello") backToWheel();
-      scene.current = "asking";
-      at(hold, ask);
-      return;
-    }
-    if (
-      phase === "answer" &&
-      search.picks.length &&
-      (scene.current === "writing" || scene.current === "answered")
-    ) {
-      const hold =
-        scene.current === "writing"
-          ? Math.max(0, WRITE_HOLD - (performance.now() - writeSince.current))
-          : Math.max(0, answeredUntil.current - performance.now());
+    if (phase === "answer" && search.picks.length && scene.current === "writing") {
+      const hold = Math.max(0, WRITE_HOLD - (performance.now() - writeSince.current));
       scene.current = "rising";
       at(hold, () => rise(search.picks[0]?.book_id ?? null));
       return;
     }
-    if (phase === "nothing" && (scene.current === "writing" || scene.current === "answered")) {
+    if (phase === "nothing" && scene.current === "writing") {
       const hold = Math.max(0, WRITE_HOLD - (performance.now() - writeSince.current));
       scene.current = "nothing";
       at(hold, nothingFits);
     }
     // Away: the word match's best comes up as the results, as on Esc from the question; never "nothing fits".
-    if (phase === "away" && (scene.current === "writing" || scene.current === "answered")) {
+    if (phase === "away" && scene.current === "writing") {
       const hold = Math.max(0, WRITE_HOLD - (performance.now() - writeSince.current));
       scene.current = "rising";
       dozing.current = true;
@@ -985,51 +953,27 @@ export function WheelSearch({
     setUp((now) => (now ? { ...now, row: rowOrder(now.row[now.at]?.id ?? null) } : now));
   }, [search.picks.length]);
 
-  // ---------- The question (round 2, 4 and 6) ----------
-  function ask() {
-    // Curious first, held; then the panel unfolds, the wheel lightens, and the spectacles fly in from the left.
-    play("curious");
-    at(CURIOUS_MS, () => {
-      setQuestion({ open: true, closing: false, words: false, asked: askedRef.current });
-      setHushed(true);
-      go({ kind: "mark", mark: questionMark }, { kind: "left" });
-      play("listen");
-      at(PANEL_MS + MARK_LAND, () => setQuestion((now) => ({ ...now, words: true })));
-    });
-  }
-  const answeredUntil = useRef(0);
-  const answeredAt = useRef(0);
+  // ---------- The refine question (Josef, 2026-12-10: books first, then one question) ----------
+  // For a vague need the Librarian's question comes after the books, once the best is up and the spectacles have
+  // parked: the panel unfolds under the field and the spectacles fly into its mark. Answering it is a new search with
+  // the answer as a chip (the chips' effect takes the books back into the wheel); its × or Esc closes it and the
+  // books and their reasons stay.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: opens on the book settling or the question arriving
+  useEffect(() => {
+    if (!settled || !search.question || question.open || question.closing) return;
+    setQuestion({ open: true, closing: false, words: false, asked: search.question });
+    go({ kind: "mark", mark: questionMark }, { kind: "left" });
+    play("listen");
+    at(PANEL_MS + MARK_LAND, () => setQuestion((now) => ({ ...now, words: true })));
+  }, [settled, search.question]);
 
-  function answered() {
-    clear();
-    scene.current = "answered";
-    setLifted(new Set());
-    // The answer folds into a token (the field's), the panel closes, the spectacles come out to watch, and the
-    // wheel turns to the answer's group; only then does the best book come up.
-    // The panel holds (no longer answerable) while the answer folds into the token, then closes; only after
-    // that do the spectacles leave.
-    setQuestion((now) => ({ ...now, exiting: true }));
-    at(FOLD_MS, () => setQuestion((now) => ({ ...now, closing: true })));
-    at(FOLD_MS + CLOSE_MS, () => {
-      setQuestion({ open: false, closing: false, words: false });
-      setHushed(false);
-      go("watching");
-      play("watch");
-    });
-    answeredAt.current = performance.now();
-    answeredUntil.current = answeredAt.current + FOLD_MS + CLOSE_MS + 700;
-  }
-
-  function dismissed() {
-    // Esc: the question closes and the best book comes up from the matches as they are.
-    clear();
-    setLifted(new Set());
+  function refineClosed() {
     setQuestion((now) => ({ ...now, open: false, closing: true, exiting: true }));
     at(CLOSE_MS, () => {
       setQuestion({ open: false, closing: false, words: false });
-      setHushed(false);
-      scene.current = "rising";
-      rise(null);
+      // The spectacles go back where they were parked, by the book's words or at the field's end.
+      go({ kind: "mark", mark: parkedWithNote.current ? heroMark : fieldMark });
+      play(dozing.current ? "rest" : "listen");
     });
   }
 
@@ -1180,6 +1124,8 @@ export function WheelSearch({
     at(RISE_MS + TURN_MS, () => {
       scene.current = "up";
       park(picked);
+      parkedWithNote.current = picked;
+      setSettled(true);
     });
   }
 
@@ -1234,7 +1180,7 @@ export function WheelSearch({
     setChevrons(false);
     setRowFormed(false);
     setQuestion({ open: false, closing: false, words: false });
-    setHushed(false);
+    setSettled(false);
     setLifted(new Set());
     setFloor({ colour: null, ms: 600 });
     setUp(null);
@@ -1374,7 +1320,6 @@ export function WheelSearch({
     const step = stepIn(wheel, rank);
     let place = wheelPlace(step, W);
     if (mode === "gone") place = under(place);
-    if (hushed) place = { ...place, tone: place.tone + 0.1 };
     if (sink) place = { ...place, y: place.y + sink };
     if (lifted.has(card.id)) place = { ...place, y: place.y - choiceLift };
     return { card, key: book.key, place, ...look };
@@ -1884,13 +1829,10 @@ export function WheelSearch({
           questionMark.current = element;
         }}
         onPreview={(ids) => setLifted(new Set(ids ?? []))}
-        onAnswer={(given) => {
-          search.answer(given);
-          answered();
-        }}
+        onAnswer={(given) => search.answer(given)}
         onDismiss={() => {
           search.dismissQuestion();
-          dismissed();
+          refineClosed();
         }}
       />
     </div>

@@ -117,11 +117,12 @@ async def librarian(
     user: dict = Depends(get_current_user),
     database: AsyncDatabase = Depends(get_database),
 ):
-    """Ask the Librarian, streamed as server-sent events: words at once, then decision, then a question or
-    the pick (verified as it arrives), a heading, nearby searches when nothing fits, and done. A failure (the
+    """Ask the Librarian, streamed as server-sent events: words at once, then decision, the picks (each verified
+    as it arrives), a heading, then for a vague need one refine question, nearby searches when nothing fits, and
+    done. A failure (the
     Librarian away, a broken or slow call) ends in done "nothing" with `failed`, never an error: the words event's
-    books are then the results. 429 before the stream past the hour's fresh calls; a cached
-    answer doesn't count. Cancel the request when the member types again."""
+    books are then the results. 429 before the stream once the hour's finished fresh calls are
+    used up; a cached answer, a dropped call and a failed one don't count. Cancel the request when the member types again."""
     snapshot = await hand.shelf(database)
     reply = "; ".join(body.reply) if isinstance(body.reply, list) else body.reply
     thread_ids = [t for t in dict.fromkeys(body.threads) if hand.thread_label(t)]
@@ -144,8 +145,10 @@ async def librarian(
     fresh = not await ask.has_answer(
         database, ask.answer_key(snapshot.books, body.need, **asked, index=snapshot.index)
     )
-    if fresh and claude is not None and not named:
-        await hand.count_librarian_call(database, user["_id"])
+    # Counted only once it finishes (below): a call dropped at the next key, or one that failed, is free.
+    counted = fresh and claude is not None and not named
+    if counted:
+        await hand.check_librarian_calls(database, user["_id"])
     dealt = hand.words(snapshot, " ".join(filter(None, [body.need, reply])), thread_ids, asker_id=user["_id"])
 
     async def events():
@@ -165,6 +168,8 @@ async def librarian(
                 elif event["type"] == "done":
                     # `failed`: the Librarian was away or the call broke. The member sees the word match, never
                     # "nothing fits".
+                    if counted and not event.get("failed"):
+                        await hand.count_librarian_call(database, user["_id"])
                     event = {"type": "done", "decision": event["decision"]} | (
                         {"failed": True} if event.get("failed") else {}
                     )

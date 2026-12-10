@@ -18,7 +18,6 @@ from pathlib import Path
 
 import yaml
 from fastapi import HTTPException
-from pymongo import ReturnDocument
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError
 
@@ -328,26 +327,34 @@ def examples(snapshot: Shelf, *, asker_id: str) -> list[str]:
 # The hourly limit on fresh Librarian calls, per member.
 
 
-async def count_librarian_call(database: AsyncDatabase, user_id: str) -> None:
-    """Count one fresh call, or raise 429 past the hour's allowance. A cached answer isn't counted."""
+def _this_hour(user_id: str) -> tuple[str, datetime, datetime]:
     now = datetime.now(UTC)
     hour = int(now.timestamp()) // 3600
-    expires_at = datetime.fromtimestamp((hour + 1) * 3600, UTC)
-    key = f"{user_id}:{hour}"
-    try:
-        counted = await database.librarian_calls.find_one_and_update(
-            {"_id": key},
-            {"$inc": {"count": 1}, "$setOnInsert": {"user_id": user_id, "expires_at": expires_at}},
-            upsert=True,
-            return_document=ReturnDocument.AFTER,
-        )
-    except DuplicateKeyError:
-        counted = await database.librarian_calls.find_one_and_update(
-            {"_id": key}, {"$inc": {"count": 1}}, return_document=ReturnDocument.AFTER
-        )
-    if counted["count"] > settings()["librarian_calls_per_hour"]:
+    return f"{user_id}:{hour}", now, datetime.fromtimestamp((hour + 1) * 3600, UTC)
+
+
+async def check_librarian_calls(database: AsyncDatabase, user_id: str) -> None:
+    """Raise 429 once this hour's finished calls have used the allowance. Asking costs nothing until it finishes
+    (`count_librarian_call`): the field asks at each pause in typing and drops the call at the next key, so counting
+    on asking spent a member's hour in a few searches (Josef, 2026-12-10: "count only the calls that finish")."""
+    key, now, expires_at = _this_hour(user_id)
+    found = await database.librarian_calls.find_one({"_id": key}, {"count": 1})
+    if found and found["count"] >= settings()["librarian_calls_per_hour"]:
         raise HTTPException(
             status_code=429,
             detail="Too many searches for now. Try again in a little while.",
             headers={"Retry-After": str(max(1, int((expires_at - now).total_seconds())))},
         )
+
+
+async def count_librarian_call(database: AsyncDatabase, user_id: str) -> None:
+    """Count one fresh call that reached its end. A cached answer, a dropped call or a failed one isn't counted."""
+    key, _, expires_at = _this_hour(user_id)
+    try:
+        await database.librarian_calls.update_one(
+            {"_id": key},
+            {"$inc": {"count": 1}, "$setOnInsert": {"user_id": user_id, "expires_at": expires_at}},
+            upsert=True,
+        )
+    except DuplicateKeyError:
+        await database.librarian_calls.update_one({"_id": key}, {"$inc": {"count": 1}})

@@ -4,7 +4,7 @@ import type { Option, Question } from "./contract";
 import type { Answer } from "./useLibrarianSearch";
 
 // The Librarian's one question (system.md, "The question"): it unfolds from the field's bottom edge, at the field's
-// width. Its choices are groups of the matching books, so every answer has a book behind it. Three kinds: choose one
+// width. Since 2026-12-10 it refines books already on screen, so it can always be closed (its × or Esc) and they stay. Its choices are groups of the matching books, so every answer has a book behind it. Three kinds: choose one
 // (rows with number keys, the last "Something else" turning into a field), a scale (a slider with a notch per answer)
 // and choose any (toggles, then Done). No counts, ever.
 
@@ -63,9 +63,14 @@ export function QuestionPanel({
 
   return (
     <section className="sh-question" ref={panel} tabIndex={-1} aria-labelledby="sh-question-line">
-      <p className="sh-question-line" id="sh-question-line">
+      <p className="sh-question-line">
         {mark ? <span className="sh-mark" ref={mark} aria-hidden="true" /> : <Spectacles />}
-        <span className="sh-question-words">{question.question}</span>
+        <span className="sh-question-words" id="sh-question-line">
+          {question.question}
+        </span>
+        <button type="button" className="sh-question-close" aria-label="Close" onClick={onDismiss}>
+          ×
+        </button>
       </p>
       {kind === "scale" ? (
         <Scale options={options} onAnswer={onAnswer} />
