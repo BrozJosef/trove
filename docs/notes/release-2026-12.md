@@ -20,6 +20,10 @@ before the write. Stop at the first surprise.
    - `ANTHROPIC_MODEL` is unset or a Sonnet id. The app must never run on Opus (Josef, 2026-12-09).
    - `AI_ALERT_EMAIL` is set.
 2. **Merge to `main` and push.** Render deploys. Wait for the deploy to finish, then load the site once.
+**Steps 3–7 in one command:** `python3 scripts/release_data.py` (backup to `~/trove-backups/`, every dry run, one
+summary), then `--write`. The production string goes in `.env.prod` (git-ignored); `--restore DIR` undoes a run.
+Run on 2026-12-10.
+
 3. **Data migrations** (each one is safe to run again):
    - `python3 scripts/migrate_chapter_text.py --dry-run`, then `--live` (summary and body become one text).
    - `python3 scripts/migrate_designs.py --dry-run`, then `--live` (strata designs become watercolours).
