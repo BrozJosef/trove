@@ -343,11 +343,11 @@ async def test_a_vague_need_gets_its_books_first_then_one_refine_question(books)
         {"label": "The same book again", "book_ids": [founder]},
         {"label": "Deep sea diving", "book_ids": [book_id(books, "Arguing for a Living")]},
     ]
-    picked = [pick(books, "The Quiet Founder", "Starting a second company after a failure")]
-    claude = FakeClaude([say(picks=picked, question="Start what?", options=options)])
+    claude = FakeClaude([say(picks=three_picks(books), question="Start what?", options=options)])
     found = await events(claude, books, "I want to start a company")
-    # One call, books first (Josef, 2026-12-10): the question comes after the pick and its heading, never instead.
-    assert [e["type"] for e in found] == ["words", "decision", "pick", "heading", "refine", "done"]
+    # One call, books first (Josef, 2026-12-10): the question comes after the picks and their heading, never instead.
+    types = ["words", "decision", "pick", "pick", "pick", "heading", "refine", "done"]
+    assert [e["type"] for e in found] == types
     assert len(claude.requests) == 1
     assert of(found, "refine")[0]["options"] == [
         {
@@ -395,7 +395,7 @@ async def test_a_refine_question_without_books_is_never_sent(books):
     assert of(found, "refine") == [] and found[-1]["decision"] == "nothing"
 
 
-async def test_option_counts_follow_the_kind_of_question(books):
+def test_option_counts_follow_the_kind_of_question(books):
     founder = book_id(books, "The Quiet Founder")
     labels = [
         "Just an idea, not started",
@@ -406,19 +406,53 @@ async def test_option_counts_follow_the_kind_of_question(books):
         "Idea",
     ]
     options = [{"label": label, "book_ids": [founder]} for label in labels]
-    picked = [pick(books, "The Quiet Founder", "Starting a second company after a failure")]
+    shelf = ask._Shelf(books)
+    # A choose question can't offer one book twice, so one choice is left; a scale and a choose-any keep five.
     for kind, most in (("choose", 1), ("scale", 5), ("any", 5)):
-        claude = FakeClaude(
-            [say(picks=picked, question="How far?", options=options, kind=kind, need_token="my company")]
-        )
-        found = await events(claude, books, "my company")
-        shown = of(found, "refine")
-        if most < 2:
-            # A choose question can't offer one book twice, so one choice is left and it isn't asked.
-            assert shown == []
-        else:
-            assert len(shown[0]["options"]) == most and shown[0]["kind"] == kind
-            assert shown[0]["need_token"] == "my company"
+        assert len(shelf.options(options, kind)) == most
+
+
+def three_picks(books):
+    return [
+        pick(books, "The Quiet Founder", "Starting a second company after a failure"),
+        pick(books, "From Pre-Med to Product", "Using clinical experience in health software"),
+        pick(books, "Weather Is a Business", "Selling forecasts to unexpected customers"),
+    ]
+
+
+async def refined(books, options, kind="choose"):
+    claude = FakeClaude([say(picks=three_picks(books), question="Start what?", options=options, kind=kind)])
+    found = await events(claude, books, "I want to start a company")
+    assert len(of(found, "pick")) == 3 and found[-1]["decision"] == "answer"
+    return of(found, "refine")
+
+
+# A refine question shows only when the need is vague, at least four books were found, and its answers lead to
+# different books (Josef, 2026-12-11). The books found are the verified picks with the books behind the answers.
+async def test_three_books_found_is_no_refine_question_and_the_books_stay(books):
+    options = [
+        {"label": "Pitching investors", "book_ids": [book_id(books, "The Quiet Founder")]},
+        {"label": "Selling forecasts", "book_ids": [book_id(books, "Weather Is a Business")]},
+    ]
+    assert await refined(books, options) == []
+
+
+async def test_four_books_found_asks_the_refine_question(books):
+    options = [
+        {"label": "Pitching investors", "book_ids": [book_id(books, "The Quiet Founder")]},
+        {"label": "A grant for my neighborhood", "book_ids": [book_id(books, "Money for Nonprofits")]},
+    ]
+    shown = await refined(books, options)
+    assert [o["label"] for o in shown[0]["options"]] == ["Pitching investors", "A grant for my neighborhood"]
+
+
+async def test_four_books_found_with_answers_to_the_same_book_is_no_refine_question(books):
+    nonprofit = book_id(books, "Money for Nonprofits")
+    options = [
+        {"label": "A grant for my neighborhood", "book_ids": [nonprofit]},
+        {"label": "A grant for a cause", "book_ids": [nonprofit]},
+    ]
+    assert await refined(books, options, kind="any") == []
 
 
 def test_a_token_fits_the_field():

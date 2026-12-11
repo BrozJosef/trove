@@ -67,6 +67,9 @@ NEAR_EFFORT = "medium"
 # and a choose-any set may run to five.
 MAX_OPTIONS = {"choose": 3, "scale": 5, "any": 5}
 MIN_OPTIONS = 2
+# A refine question shows only when the answer found at least this many books (Josef, 2026-12-11): with fewer,
+# the books on screen are the whole answer and there is nothing to narrow.
+MIN_REFINE_BOOKS = 4
 # A token is what an answer, or the need, folds into in the field: short enough for a phone.
 MAX_TOKEN = 24
 MAX_NEARBY = 3
@@ -1107,6 +1110,18 @@ async def librarian(
         yield event
 
 
+def _worth_refining(reading: _Reading) -> bool:
+    """Whether a refine question is worth asking (Josef, 2026-12-11): at least MIN_REFINE_BOOKS books found, and
+    answers that lead to different books. The books found are the verified picks with the books behind the
+    question's answers, each checked on the shelf: picks stop at MAX_PICKS, so they alone could never reach four."""
+    options = (reading.refine or {}).get("options", [])
+    found = {pick["book_id"] for pick in reading.picks} | {
+        b for option in options for b in option["book_ids"]
+    }
+    leads = {frozenset(option["book_ids"]) for option in options}
+    return len(found) >= MIN_REFINE_BOOKS and len(leads) >= MIN_OPTIONS
+
+
 async def _close(
     reading: _Reading,
     shown: list[dict],
@@ -1125,7 +1140,7 @@ async def _close(
         if heading and reading.decision in ("answer", "nothing"):
             yield {"type": "heading", "heading": heading}
         # Last of all, and only beside books: a vague need's one question, to tell them apart.
-        if reading.refine and reading.decision == "answer" and reading.picks:
+        if reading.refine and reading.decision == "answer" and reading.picks and _worth_refining(reading):
             yield reading.refine
     decision = reading.decision
     if failed or (decision == "answer" and not reading.picks):

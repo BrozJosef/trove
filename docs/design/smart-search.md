@@ -239,7 +239,8 @@ event: done       {"type": "done", "decision"}                             the d
 - **Tokens fit the field.** `token` and `need_token` are at most 24 characters. A missing or long one is
   replaced by the label's first words that fit.
 - **A question that doesn't hold** (fewer than 2 options left after the checks) is simply not sent: the books
-  stand alone. There is no second call. The member's reply to a refine question is a new search with `question`
+  stand alone. Nor is one for an answer that found fewer than 4 books, counting the verified picks with the books
+  behind its answers (picks stop at 3), or whose answers all lead to the same books (Josef, 2026-12-11). There is no second call. The member's reply to a refine question is a new search with `question`
   and `reply`, which never refines again. The client shows the question beside the books and closes it (its × or
   Esc) without touching them.
 - **`try`**: up to 3 nearby searches, each at most 24 characters, kept only when the word match finds a
