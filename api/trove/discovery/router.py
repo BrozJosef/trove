@@ -158,7 +158,13 @@ async def librarian(
             yield _sse({"type": "done", "decision": "nothing", "failed": True})
             return
         stream = ask.cached_librarian(
-            database, ask.on_ask_model(claude), snapshot.books, body.need, **asked, index=snapshot.index
+            database,
+            ask.on_ask_model(claude),
+            snapshot.books,
+            body.need,
+            **asked,
+            index=snapshot.index,
+            row=dealt["book_ids"],
         )
         try:
             async for event in stream:

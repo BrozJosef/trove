@@ -67,8 +67,8 @@ NEAR_EFFORT = "medium"
 # and a choose-any set may run to five.
 MAX_OPTIONS = {"choose": 3, "scale": 5, "any": 5}
 MIN_OPTIONS = 2
-# A refine question shows only when the answer found at least this many books (Josef, 2026-12-11): with fewer,
-# the books on screen are the whole answer and there is nothing to narrow.
+# A refine question shows only beside at least this many books on screen (Josef, 2026-12-11): the Librarian's picks
+# and the word match's row, each counted once. With fewer, they are the whole answer and there is nothing to narrow.
 MIN_REFINE_BOOKS = 4
 # A token is what an answer, or the need, folds into in the field: short enough for a phone.
 MAX_TOKEN = 24
@@ -994,6 +994,7 @@ async def librarian(
     threads: list[str] | None = None,
     index: instant.Index | None = None,
     searcher: str = "",
+    row: list[str] | None = None,
 ) -> AsyncIterator[dict]:
     """The events of one search, in order:
 
@@ -1016,7 +1017,8 @@ async def librarian(
     threads the member chose, read as part of the need. A member's name is answered in code, without a call:
     the books by that name (a close spelling is a near pick), and nothing else. `index` is the shelf's word
     index with its concepts and tags (search.Shelf); without one, a plain one is built from `books`. `searcher` is
-    who's asking (`searcher_text`): empty for a visitor or a member with no book yet.
+    who's asking (`searcher_text`): empty for a visitor or a member with no book yet. `row` is the word match the
+    member sees beside the picks (the router's hand); without one, it is the words event's.
     """
     shown = [book for book in books if book["author_id"] != asker_id]
     index = index or _index(books)
@@ -1024,7 +1026,9 @@ async def librarian(
     if threads:
         need = f"{need.strip()} (about: {'; '.join(threads)})"
     searched = " ".join(filter(None, [need, reply]))
-    yield {"type": "words", "book_ids": word_match(shown, searched, index=index)}
+    words = word_match(shown, searched, index=index)
+    row = words if row is None else row
+    yield {"type": "words", "book_ids": words}
     if not shown or not need.strip():
         yield {"type": "done", "decision": "nothing", "rejected": 0, "failed": False}
         return
@@ -1042,7 +1046,7 @@ async def librarian(
                 _fallback(claude, shown, searched, index, reading, searcher), CALL_SECONDS
             ):
                 yield event
-            async for event in _close(reading, shown, need, rejected):
+            async for event in _close(reading, shown, need, rejected, row=row):
                 yield event
             return
     except _FAILURES as error:
@@ -1106,20 +1110,16 @@ async def librarian(
     except _FAILURES as error:
         logger.warning("Ask the Librarian failed: %s", type(error).__name__)
         failed = True
-    async for event in _close(reading, shown, need, rejected, failed=failed):
+    async for event in _close(reading, shown, need, rejected, row=row, failed=failed):
         yield event
 
 
-def _worth_refining(reading: _Reading) -> bool:
-    """Whether a refine question is worth asking (Josef, 2026-12-11): at least MIN_REFINE_BOOKS books found, and
-    answers that lead to different books. The books found are the verified picks with the books behind the
-    question's answers, each checked on the shelf: picks stop at MAX_PICKS, so they alone could never reach four."""
-    options = (reading.refine or {}).get("options", [])
-    found = {pick["book_id"] for pick in reading.picks} | {
-        b for option in options for b in option["book_ids"]
-    }
-    leads = {frozenset(option["book_ids"]) for option in options}
-    return len(found) >= MIN_REFINE_BOOKS and len(leads) >= MIN_OPTIONS
+def _worth_refining(reading: _Reading, row: list[str]) -> bool:
+    """Whether a refine question is worth asking (Josef, 2026-12-11): at least MIN_REFINE_BOOKS books on screen, the
+    verified picks and the word match's `row` each counted once, and answers that lead to different books."""
+    on_screen = {pick["book_id"] for pick in reading.picks} | set(row)
+    leads = {frozenset(option["book_ids"]) for option in (reading.refine or {}).get("options", [])}
+    return len(on_screen) >= MIN_REFINE_BOOKS and len(leads) >= MIN_OPTIONS
 
 
 async def _close(
@@ -1128,6 +1128,7 @@ async def _close(
     need: str,
     rejected: int,
     *,
+    row: list[str],
     failed: bool = False,
 ) -> AsyncIterator[dict]:
     """The end of a search: its heading when it's clean, nearby searches when nothing fits, and done."""
@@ -1140,7 +1141,12 @@ async def _close(
         if heading and reading.decision in ("answer", "nothing"):
             yield {"type": "heading", "heading": heading}
         # Last of all, and only beside books: a vague need's one question, to tell them apart.
-        if reading.refine and reading.decision == "answer" and reading.picks and _worth_refining(reading):
+        if (
+            reading.refine
+            and reading.decision == "answer"
+            and reading.picks
+            and _worth_refining(reading, row)
+        ):
             yield reading.refine
     decision = reading.decision
     if failed or (decision == "answer" and not reading.picks):
@@ -1158,7 +1164,8 @@ async def _close(
 # Bumped when the events change shape, so an answer stored in the old shape is asked again.
 # 7: the Librarian by personality, with the searcher (Josef, 2026-12-08).
 # 8: books first, and a vague need's question after them as "refine", never instead of them (Josef, 2026-12-10).
-EVENTS_VERSION = 8
+# 9: the refine question only beside four or more books on screen (Josef, 2026-12-11).
+EVENTS_VERSION = 9
 
 
 def answer_key(
@@ -1217,6 +1224,7 @@ async def cached_librarian(
     threads: list[str] | None = None,
     index: instant.Index | None = None,
     searcher: str = "",
+    row: list[str] | None = None,
 ) -> AsyncIterator[dict]:
     """`librarian`, replayed from the cache when the same need (and reply) was asked of the same shelf in
     the last week. A changed book changes the shelf, so its answers are asked again. A failed call isn't
@@ -1243,6 +1251,7 @@ async def cached_librarian(
         threads=threads,
         index=index,
         searcher=searcher,
+        row=row,
     )
     if hit is not None:
         # The word match is free and always fresh; the rest is the stored answer.

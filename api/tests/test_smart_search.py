@@ -344,7 +344,7 @@ async def test_a_vague_need_gets_its_books_first_then_one_refine_question(books)
         {"label": "Deep sea diving", "book_ids": [book_id(books, "Arguing for a Living")]},
     ]
     claude = FakeClaude([say(picks=three_picks(books), question="Start what?", options=options)])
-    found = await events(claude, books, "I want to start a company")
+    found = await events(claude, books, "I want to start a company", row=[nonprofit])
     # One call, books first (Josef, 2026-12-10): the question comes after the picks and their heading, never instead.
     types = ["words", "decision", "pick", "pick", "pick", "heading", "refine", "done"]
     assert [e["type"] for e in found] == types
@@ -420,39 +420,49 @@ def three_picks(books):
     ]
 
 
-async def refined(books, options, kind="choose"):
+async def refined(books, options, row, kind="choose"):
     claude = FakeClaude([say(picks=three_picks(books), question="Start what?", options=options, kind=kind)])
-    found = await events(claude, books, "I want to start a company")
+    found = await events(claude, books, "I want to start a company", row=row)
     assert len(of(found, "pick")) == 3 and found[-1]["decision"] == "answer"
     return of(found, "refine")
 
 
-# A refine question shows only when the need is vague, at least four books were found, and its answers lead to
-# different books (Josef, 2026-12-11). The books found are the verified picks with the books behind the answers.
-async def test_three_books_found_is_no_refine_question_and_the_books_stay(books):
-    options = [
-        {"label": "Pitching investors", "book_ids": [book_id(books, "The Quiet Founder")]},
-        {"label": "Selling forecasts", "book_ids": [book_id(books, "Weather Is a Business")]},
-    ]
-    assert await refined(books, options) == []
-
-
-async def test_four_books_found_asks_the_refine_question(books):
-    options = [
+def two_leads(books):
+    return [
         {"label": "Pitching investors", "book_ids": [book_id(books, "The Quiet Founder")]},
         {"label": "A grant for my neighborhood", "book_ids": [book_id(books, "Money for Nonprofits")]},
     ]
-    shown = await refined(books, options)
+
+
+# A refine question shows only when the need is vague, at least four books are on screen, and its answers lead to
+# different books (Josef, 2026-12-11). On screen: the verified picks and the word match's row, each counted once.
+async def test_three_books_on_screen_is_no_refine_question_and_the_books_stay(books):
+    picked = [book_id(books, "The Quiet Founder"), book_id(books, "Weather Is a Business")]
+    # The row only repeats two of the picks: still three books.
+    assert await refined(books, two_leads(books), row=picked) == []
+
+
+async def test_four_books_on_screen_asks_the_refine_question(books):
+    row = [book_id(books, "The Quiet Founder"), book_id(books, "Arguing for a Living")]
+    shown = await refined(books, two_leads(books), row=row)
     assert [o["label"] for o in shown[0]["options"]] == ["Pitching investors", "A grant for my neighborhood"]
 
 
-async def test_four_books_found_with_answers_to_the_same_book_is_no_refine_question(books):
+async def test_four_books_on_screen_with_answers_to_the_same_book_is_no_refine_question(books):
     nonprofit = book_id(books, "Money for Nonprofits")
     options = [
         {"label": "A grant for my neighborhood", "book_ids": [nonprofit]},
         {"label": "A grant for a cause", "book_ids": [nonprofit]},
     ]
-    assert await refined(books, options, kind="any") == []
+    row = [nonprofit, book_id(books, "Arguing for a Living")]
+    assert await refined(books, options, row=row, kind="any") == []
+
+
+async def test_without_a_row_the_word_match_is_what_is_on_screen(books):
+    claude = FakeClaude([say(picks=three_picks(books), question="Start what?", options=two_leads(books))])
+    found = await events(claude, books, "I want to start a company")
+    on_screen = {e["book_id"] for e in of(found, "pick")} | set(of(found, "words")[0]["book_ids"])
+    assert bool(of(found, "refine")) == (len(on_screen) >= ask.MIN_REFINE_BOOKS)
 
 
 def test_a_token_fits_the_field():
