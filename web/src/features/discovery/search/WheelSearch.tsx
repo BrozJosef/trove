@@ -81,6 +81,13 @@ const PANEL_MS = 320;
 const MARK_LAND = 120;
 const REVEAL_MS = 260;
 const CLOSE_MS = 240;
+/** The book up top while the refine question is open: at most this size, 24px under the panel, 32px over the row,
+ *  never under half its size (SearchRefine, 2026-12-11). */
+const REFINE_SCALE = 0.86;
+const REFINE_GAP = 24;
+const REFINE_ROW_GAP = 32;
+const REFINE_LEAST = 0.5;
+const REFINE_WORDS_CLEAR = 16;
 const RISE_MS = 520;
 /** When the 3D book takes over the pick's rise from the flat one: about a third of the way, while it still moves. */
 const HANDOFF_MS = 180;
@@ -315,15 +322,24 @@ export function WheelSearch({
   const base = phone ? PHONE : DESK;
   // Where the Librarian's question ends on the page while it is up (measured: its words and choices vary).
   const [questionBottom, setQuestionBottom] = useState<number | null>(null);
+  // Where the field's X is, from the panel's left edge: the panel's X stands on exactly the same centre (Josef,
+  // 2026-12-11: the two Xs line up), whatever the window's width.
+  const [closeX, setCloseX] = useState<number | null>(null);
   const questionObserver = useRef<ResizeObserver | null>(null);
   const measureQuestion = useCallback((element: HTMLDivElement | null) => {
     questionObserver.current?.disconnect();
     questionObserver.current = null;
     if (!element) {
       setQuestionBottom(null);
+      setCloseX(null);
       return;
     }
-    const measure = () => setQuestionBottom(Math.ceil(element.getBoundingClientRect().bottom));
+    const measure = () => {
+      const box = element.getBoundingClientRect();
+      setQuestionBottom(Math.ceil(box.bottom));
+      const x = document.querySelector(".search-close-x")?.getBoundingClientRect();
+      setCloseX(x && x.width ? x.left + x.width / 2 - box.left : null);
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     questionObserver.current = new ResizeObserver(measure);
@@ -1559,6 +1575,27 @@ export function WheelSearch({
     if (front) onOpen(upCard, front, pick?.chapter_id);
   }
 
+  // ---------- Room for the refine question (SearchRefine, Josef 2026-12-11) ----------
+  // While it is open, nothing sits behind it. A desktop's book up top shrinks to at most 0.86 and moves down to stand
+  // 24px under the panel and 32px over the row, its words and chevrons moving with it; the row stays. On a phone the
+  // whole page under the field moves down by the panel's height. Both come back on its X or an answer.
+  const refining = mode === "up" && question.open && !question.closing && questionBottom !== null;
+  let refine = { y: 0, scale: 1, centre: 0, words: 0, page: 0 };
+  if (refining && phone) {
+    refine = { ...refine, page: Math.max(0, questionBottom - HEADER) };
+  } else if (refining) {
+    const top = questionBottom - HEADER + REFINE_GAP;
+    const floor = (lone ? size.height : hero.rowTop) - REFINE_ROW_GAP;
+    const scale = Math.max(REFINE_LEAST, Math.min(REFINE_SCALE, (floor - top) / hero.bookH));
+    const y = Math.max(0, top - hero.bookTop);
+    const centre = hero.bookTop + y + (scale * hero.bookH) / 2 - hero.centre;
+    // The words follow the book, but never down onto the row: their Open stays clear of it on a short window.
+    const words = lone
+      ? centre
+      : Math.max(0, Math.min(centre, hero.rowTop - REFINE_WORDS_CLEAR - wordsAt - wordsHeight / 2));
+    refine = { y, scale, centre, words, page: 0 };
+  }
+
   const heroStyle = {
     left: `${hero.bookLeft}px`,
     top: `${hero.bookTop}px`,
@@ -1571,11 +1608,17 @@ export function WheelSearch({
       data-mode={mode}
       data-phone={phone || undefined}
       data-scroll={(!phone && mode === "up" && pageH > size.height) || undefined}
+      data-refining={refining || undefined}
       style={
         {
           "--floor-ms": `${floor.ms}ms`,
           ...(upColour ? { "--halo": upColour } : {}),
           ...(squeeze > 0 ? sayAt(phone, squeeze, HEADER) : {}),
+          "--refine-y": `${refine.y}px`,
+          "--refine-s": refine.scale,
+          "--refine-centre": `${refine.centre}px`,
+          "--refine-words": `${refine.words}px`,
+          "--refine-page": `${refine.page}px`,
         } as CSSProperties
       }
       onPointerDown={onPointerDown}
@@ -1818,6 +1861,7 @@ export function WheelSearch({
     <div
       ref={measureQuestion}
       className="sh-question-place sw-question"
+      style={closeX === null ? undefined : ({ "--close-x": `${closeX}px` } as CSSProperties)}
       data-closing={question.closing || undefined}
       data-words={question.words || undefined}
       inert={question.exiting || undefined}

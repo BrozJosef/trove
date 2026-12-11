@@ -584,3 +584,44 @@
     animation-duration: 150ms;
   }
 }
+
+/* ---------- Room for the refine question (SearchRefine, Josef 2026-12-11) ----------
+   While the question is open nothing sits behind it. On a desktop the book up top shrinks from its top right corner
+   (so the gap to its words holds) and moves down under the panel, its words and chevrons with it; the row stays. On a
+   phone the whole page under the field moves down. Opening follows the panel's unfold; closing is done before the
+   spectacles fly back to the note's mark (CLOSE_MS). */
+.sw-layer:not([data-phone]) .sh-hero-book.b3:not([data-leaving]) {
+  transform-origin: 100% 0;
+  translate: 0 var(--refine-y, 0px);
+  scale: var(--refine-s, 1);
+  transition:
+    translate 220ms cubic-bezier(0.4, 0, 0.2, 1),
+    scale 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sw-layer:not([data-phone]) .sw-words:not([data-leaving]),
+.sw-layer:not([data-phone]) .sw-chevrons {
+  translate: 0 var(--refine-centre, 0px);
+  transition:
+    opacity 200ms ease,
+    translate 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sw-layer:not([data-phone]) .sw-words:not([data-leaving]) {
+  translate: 0 var(--refine-words, 0px);
+}
+.sw-layer[data-phone] .sw-page {
+  translate: 0 var(--refine-page, 0px);
+  transition: translate 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sw-layer[data-refining]:not([data-phone]) .sh-hero-book.b3:not([data-leaving]) {
+  transition:
+    translate 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    scale 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sw-layer[data-refining]:not([data-phone]) :is(.sw-words:not([data-leaving]), .sw-chevrons) {
+  transition:
+    opacity 200ms ease,
+    translate 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sw-layer[data-refining][data-phone] .sw-page {
+  transition: translate 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}

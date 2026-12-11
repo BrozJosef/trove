@@ -533,12 +533,31 @@ describe("a vague need's refine question comes after its books (Josef, 2026-12-1
     await settle(5000);
     expect(panel("Which part?")).toBeTruthy();
     expect(up()).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close the question" }));
     expect(dismissQuestion).toHaveBeenCalled();
     await settle(1000);
     expect(panel("Which part?")).toBeNull();
     expect(up()).toBeTruthy();
     expect(words()).toContain("Left the pre-med path and said so.");
+  });
+
+  it("makes room for itself while open, and gives it back on Esc (SearchRefine, 2026-12-11)", async () => {
+    const { rerender } = render(shelf({}));
+    await settle(1200);
+    rerender(shelf({ phase: "reading" }));
+    await settle(100);
+    rerender(shelf({ ...picked, question: asking("Which part?") }));
+    await settle(5000);
+    const layer = document.querySelector<HTMLElement>(".sw-layer");
+    expect(layer?.dataset.refining).toBe("true");
+    // The first Esc is the question's: search itself stays open.
+    const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    document.dispatchEvent(esc);
+    expect(esc.defaultPrevented).toBe(true);
+    await settle(1000);
+    expect(panel("Which part?")).toBeNull();
+    expect(layer?.dataset.refining).toBeUndefined();
+    expect(up()).toBeTruthy();
   });
 
   it("an answer is the member's reply, asked again", async () => {

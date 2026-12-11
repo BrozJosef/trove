@@ -3,9 +3,11 @@ import { Spectacles } from "../../../ui/Spectacles";
 import type { Option, Question } from "./contract";
 import type { Answer } from "./useLibrarianSearch";
 
-// The Librarian's one question (system.md, "The question"): it unfolds from the field's bottom edge, at the field's
-// width. Since 2026-12-10 it refines books already on screen, so it can always be closed (its × or Esc) and they stay. Its choices are groups of the matching books, so every answer has a book behind it. Three kinds: choose one
-// (rows with number keys, the last "Something else" turning into a field), a scale (a slider with a notch per answer)
+// The Librarian's one question (system.md, "The question" and Additions, "A question beside the answer"): it unfolds
+// from the field's bottom edge, at the field's width. Since 2026-12-10 it refines books already on screen, so it can
+// always be closed (its X, under the field's, or Esc) and they stay; the focus stays on the book and its Open. Its
+// choices are groups of the matching books, so every answer has a book behind it. Three kinds: choose one (a wrapping
+// row with number keys, the last "Something else" turning into a field), a scale (a slider with a notch per answer)
 // and choose any (toggles, then Done). No counts, ever.
 
 const MAX_CHOICES = 5;
@@ -40,14 +42,8 @@ export function QuestionPanel({
   /** Round 2: pointing or arrowing at an answer lifts its books out of the wheel; null when it leaves. */
   onPreview?: (bookIds: string[] | null) => void;
 }) {
-  const panel = useRef<HTMLElement>(null);
   const options = question.options.slice(0, MAX_CHOICES);
   const kind = question.kind;
-
-  // The panel takes the focus as it opens, so its number keys and arrows work at once.
-  useEffect(() => {
-    panel.current?.focus({ preventScroll: true });
-  }, []);
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
@@ -62,14 +58,22 @@ export function QuestionPanel({
   }, [onDismiss]);
 
   return (
-    <section className="sh-question" ref={panel} tabIndex={-1} aria-labelledby="sh-question-line">
+    <section className="sh-question" aria-labelledby="sh-question-line">
       <p className="sh-question-line">
         {mark ? <span className="sh-mark" ref={mark} aria-hidden="true" /> : <Spectacles />}
         <span className="sh-question-words" id="sh-question-line">
           {question.question}
         </span>
-        <button type="button" className="sh-question-close" aria-label="Close" onClick={onDismiss}>
-          ×
+        <button
+          type="button"
+          className="sh-question-close"
+          aria-label="Close the question"
+          onClick={onDismiss}
+        >
+          {/* The field's own cross. */}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 5l14 14M19 5L5 19" />
+          </svg>
         </button>
       </p>
       {kind === "scale" ? (
