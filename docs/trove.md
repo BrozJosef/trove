@@ -16,9 +16,11 @@ The reasoning behind decisions is collected in §9. Ideas we considered and drop
 
 FoundersCircle is now **Trove**. It is a professional networking web app built on one idea:
 
-> **You are the author of the book you haven't written yet.**
+> **Your next chapter, from someone who lived it.**
 
-Everyone has a book in them: the one only they could write, about what they know, have figured out, or care about. Trove's AI finds that book, and other people find you through it. Checking out someone's book means a short conversation with its author.
+Trove is where you meet the people who have gone through the core experiences that match your story, or that could most help you with what comes next. Trove's AI interviews each member and turns what they've lived through into a short book; other people find them through it. Checking out someone's book means a short conversation with its author.
+
+(Josef, 2026-12-13: the earlier line "You are the author of the book you haven't written yet" is retired. Don't lead with it anywhere.)
 
 *"The AI helps you find the trove in yourself, and then helps other people find it."*
 
@@ -422,7 +424,7 @@ Joining (Josef, 2026-12-05, replacing the case.edu rule of 2026-11-16, A2, Danie
   - Chose non-performative as the core difference.
   - Set the use case: meeting people who open opportunities.
   - Hidden names; video by default.
-  - Chose "you are the author of your unwritten book" as the core concept.
+  - Chose "you are the author of your unwritten book" as the core concept (retired 2026-12-13 for "Your next chapter, from someone who lived it.").
   - Decided the first set of book, discovery, request and reading rules.
 - **2026-11-05, second session:**
   - Confirmed:

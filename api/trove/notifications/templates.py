@@ -85,12 +85,12 @@ def welcome(
     width of the slot's opening when it stands at the shelf's centre, so the band's rule stops under it."""
     return Email(
         subject="Welcome to Trove",
-        preview="Everyone here is the author of a book they haven\u2019t written yet.",
+        preview="Your next chapter, from someone who lived it.",
         blocks=[
             Heading(f"Welcome to Trove, {first_name}", big=True),
             Para(
-                "Everyone here is the author of a book they haven\u2019t written yet. "
-                "Yours starts with a conversation with the Librarian."
+                "Here you meet the people who have lived what you\u2019re going through. "
+                "Your own book starts with a conversation with the Librarian."
             ),
             Button("Start my book", start_url),
         ],

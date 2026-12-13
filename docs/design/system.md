@@ -1397,7 +1397,7 @@ shows plain join). The email hint under Email. Dot shadows on fields, code boxes
 
 **Type and parts.**
 - **Title:** serif 600, 52px/1.02 (36px on a phone). 24px under it (18px on a phone).
-- **The line:** "You are the author of the book you haven't written yet." Join only, italic serif 24px/1.3 (19px
+- **The line:** "Your next chapter, from someone who lived it." (Josef, 2026-12-13). Join only, italic serif 24px/1.3 (19px
   on a phone), pulled up 14px (10px) under the title as its subtitle, 30px (20px) under it. Sign in has a line only
   when the session ended: "Your session ended. Sign in to pick up where you left off.", same style.
 - **Fields:** label sans 500 15px, 6px above. Input 52px tall (48px on a phone), white, `--line` ink, `--r`.
@@ -2184,8 +2184,8 @@ the other page ("Sign in" / "Create an account"), display caps 700 15px, `letter
 - **Left: the book.** The dot ground (`radial-gradient(circle, var(--ink) 1.3px, transparent 1.7px) 0 0/6px 6px` on
   `--paper`) with a 3px ink rule on its right. At the top, 56px in, the Librarian's line in a caption box (white,
   3px ink line, `padding:18px 24px 20px`, at most 520px, a hard offset shadow `8px 8px 0 -1px var(--paper), 8px
-  8px 0 1px var(--ink)`), in Newsreader italic 500 32px/1.2: "You are the author of the book you haven't written
-  yet." (join and confirm). Sign in and the reset have no caption box (Josef, 2026-12-02), except sign in's "Your
+  8px 0 1px var(--ink)`), in Newsreader italic 500 32px/1.2: "Your next chapter, from someone who lived it."
+  (join and confirm). Sign in and the reset have no caption box (Josef, 2026-12-02), except sign in's "Your
   session ended" line when that happened. At the foot, the book standing on a shelf, centred: 351px wide at
   236:344 (30% over the board's 270, Josef 2026-12-02), or less where the half's free height asks, so it always
   stands on the shelf with 32px or more above it (at 1280x720 join's is about 268px, sign in's 325px); on a short

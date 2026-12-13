@@ -1426,7 +1426,7 @@ function messageOf(reason: unknown): string {
 // ---------- Start ----------
 
 const START_SAY =
-  "I’ll ask you one question at a time, to find the book you haven’t written yet. Nobody sees it until you put it on the shelf.";
+  "I’ll ask you one question at a time, to find what you’ve lived through that someone else needs to hear. Nobody sees it until you put it on the shelf.";
 
 function StartScreen({
   userId,
