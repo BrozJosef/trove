@@ -1013,12 +1013,14 @@ img[data-pending] {
   position: relative;
   z-index: 1;
   align-self: flex-start;
-  /* Room above the name for an accent over a capital, out of the margin so the name doesn't move. */
-  margin: calc(8px * var(--bs)) 0 0 calc(-3px * var(--bs));
-  padding: calc(2px * var(--bs)) calc(3px * var(--bs)) calc(1px * var(--bs));
+  /* Room above the name for an accent over a capital, out of the margin so the name doesn't move. A byline under the
+     title, not a second title: lighter and smaller than it, 12px below it, and an even margin inside the label
+     (CoverNamesTune, 2026-12-13: Josef, "the balance is still not right"). */
+  margin: calc(12px * var(--bs)) 0 0 calc(-4px * var(--bs));
+  padding: calc(3px * var(--bs)) calc(4px * var(--bs)) calc(2.5px * var(--bs));
   background: var(--art-knockout, var(--white));
-  font: 700 calc(13px * var(--bs)) / 1.15 var(--font-display);
-  letter-spacing: 0.16em;
+  font: 700 calc(12px * var(--bs)) / 1.2 var(--font-display);
+  letter-spacing: 0.13em;
   /* A name breaks between words, and only inside a word too long for the line (audit m8). */
   overflow-wrap: break-word;
   color: var(--art-ink, var(--ink));

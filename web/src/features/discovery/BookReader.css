@@ -761,13 +761,13 @@
 .br-cover-type > span {
   display: block;
   width: fit-content;
-  margin: var(--print-gap, calc(8px * var(--sx))) 0 0 calc(-3px * var(--sx));
+  margin: var(--print-gap, calc(12px * var(--sx))) 0 0 calc(-4px * var(--sx));
   /* As the shelf book's name (styles.css): its room above for an accent is padding, out of the margin. */
-  padding: var(--print-name-pad, calc(2px * var(--sx))) calc(3px * var(--sx)) calc(1px * var(--sx));
+  padding: var(--print-name-pad, calc(3px * var(--sx))) calc(4px * var(--sx)) calc(2.5px * var(--sx));
   background: var(--art-knockout, var(--white));
-  font: 700 var(--print-name, calc(13px * var(--sx))) / 1.15 var(--font-display);
+  font: 700 var(--print-name, calc(12px * var(--sx))) / 1.2 var(--font-display);
   overflow-wrap: anywhere;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
 }
 /* Where the name blends into the paint, its label in the art's own ground, as on the shelf book (ui/art/nameLabel.ts).

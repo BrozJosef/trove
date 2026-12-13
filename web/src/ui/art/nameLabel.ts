@@ -2,33 +2,34 @@ import { useEffect, useState } from "react";
 
 // The label under a cover's author name (CoverNames, "The label, hugging the name"; approved by Josef 2026-12-10).
 // On a few watercolours the name lands on busy paint and blends in; there, and only there, it sits on a flat label in
-// the art's own ground (`--art-ground`, the manifest's nameGround). Josef: "make sure we implement good logic on when
-// to show it and when not, so it doesn't appear unnecessarily", and then a general rule rather than one per cover. So
-// a label is earned by measuring, never by a list, and only the paint the letters touch counts (each glyph and 1.5px
-// around it): the name gets a label when that paint blends into the ink (more than 2% of it under 2.5:1) or is busy
-// (its lightness, CIE L*, spread with a standard deviation over 12). Design calibrated both on 400 covers judged by eye
-// (docs/design/shelf/handoff-cover-names/, CoverNamesRule, 2026-12-10).
+// the art's own ground (`--art-ground`, the manifest's nameGround). A label is earned by measuring, never by a list.
+//
+// What is measured is whether a letter loses its edge: for each letter, the paint in a 1.5px ring around it, and the
+// share of that ring within 1.5:1 of the ink, where the letter's outline is gone. A name gets a label when its two
+// worst letters average more than 22% (CoverNamesTune, 2026-12-13). The first rule (2% of the paint under 2.5:1, or
+// an L* spread over 12) also caught names that read well on a gentle tonal sky, such as cream on a dusk city (Josef:
+// "a few unnecessary name background blocks"); a soft, even ground at 2.2:1 keeps every edge, a palm frond or a
+// skyline under one letter does not. Design calibrated it by eye on 400 covers (docs/design/shelf/handoff-cover-names/).
 //
 // A book is measured once, in the 176 x 257 shelf book (type and art scale together by --bs), and that answer is
 // used at every size, so a name never gains a label in one place and loses it in another. ArtImage decides before it
 // shows the cover, so the label never arrives after the art. Anything that fails to measure gets no label.
 
 /** A name's answer: whether it has a label, the label's width in the shelf book's pixels (its widest line), and what
- *  was measured (the share of paint under 2.5:1 and the L* spread), kept for checking the rule. */
-type Answer = { on: boolean; width: number; share?: number; spread?: number };
+ *  was measured (the two worst letters' lost edge), kept for checking the rule. */
+type Answer = { on: boolean; width: number; lost?: number };
 
 const answers = new Map<string, Answer>();
 const OFF: Answer = { on: false, width: 0 };
 
-// Blends: more than this share of the paint the letters touch under BLEND_CONTRAST with the ink.
-const BLENDED_SHARE = 0.02;
-const BLEND_CONTRAST = 2.5;
-// Busy: the paint's lightness (CIE L*, 0 to 100) spread wider than this standard deviation.
-const BUSY_SPREAD = 12;
-// Around each glyph, the paint counted with it: 3 device pixels at 2x, 1.5px in the shelf book.
+// A letter's edge is lost where the paint around it is within this contrast of the ink.
+const EDGE_CONTRAST = 1.5;
+// A label when the two worst letters, on average, lose more than this share of their edge.
+const LOST_EDGE = 0.22;
+// Around each glyph, the ring counted as its edge: 3 device pixels at 2x, 1.5px in the shelf book.
 const HALO = 3;
 // The name's padding across, each side, in the shelf book (ui/styles.css, .book-author).
-const PAD_X = 3;
+const PAD_X = 4;
 // Pixels measured per shelf-book pixel: the art is sampled at 2x, as a shelf cover is drawn on most screens.
 const DENSITY = 2;
 
@@ -49,35 +50,21 @@ function hexLuminance(hex: string): number | null {
   );
 }
 
-/** CIE L* (0 to 100) from relative luminance. */
-function lightness(y: number): number {
-  return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (y * 24389) / 27;
-}
-
-/** Over the pixels the mask marks: the share under BLEND_CONTRAST with the ink, and the standard deviation of L*. */
-export function paintFeatures(
-  pixels: Uint8ClampedArray,
-  mask: Uint8Array,
-  inkLuminance: number,
-): { share: number; spread: number } {
-  let low = 0;
-  let count = 0;
-  let sum = 0;
-  let squares = 0;
-  for (let at = 0; at < mask.length; at++) {
-    if (!mask[at]) continue;
+/** Per pixel, the paint's contrast with the ink. */
+export function contrasts(pixels: Uint8ClampedArray, inkLuminance: number): Float32Array {
+  const ratios = new Float32Array(pixels.length / 4);
+  for (let at = 0; at < ratios.length; at++) {
     const index = at * 4;
     const own = luminance(pixels[index] ?? 0, pixels[index + 1] ?? 0, pixels[index + 2] ?? 0);
-    const ratio = (Math.max(own, inkLuminance) + 0.05) / (Math.min(own, inkLuminance) + 0.05);
-    if (ratio < BLEND_CONTRAST) low++;
-    const value = lightness(own);
-    sum += value;
-    squares += value * value;
-    count++;
+    ratios[at] = (Math.max(own, inkLuminance) + 0.05) / (Math.min(own, inkLuminance) + 0.05);
   }
-  if (!count) return { share: 0, spread: 0 };
-  const mean = sum / count;
-  return { share: low / count, spread: Math.sqrt(Math.max(0, squares / count - mean * mean)) };
+  return ratios;
+}
+
+/** The average of the two highest shares (one share alone if there is only one). */
+export function worstTwo(shares: number[]): number {
+  const sorted = [...shares].sort((a, b) => b - a).slice(0, 2);
+  return sorted.length ? sorted.reduce((sum, share) => sum + share, 0) / sorted.length : 0;
 }
 
 /** The mask grown by `radius` pixels each way (a square, as a max filter of 2r+1). */
@@ -175,6 +162,7 @@ function measure(cover: HTMLElement, image: ImageBitmap, ink: number): Answer {
     if (!text || text.nodeType !== Node.TEXT_NODE) return OFF;
     const characters = text.textContent ?? "";
     const one = document.createRange();
+    const placed: { shown: string; x: number; baseline: number }[] = [];
     for (let at = 0; at < characters.length; at++) {
       const character = characters[at] ?? "";
       if (!character.trim()) continue;
@@ -190,18 +178,37 @@ function measure(cover: HTMLElement, image: ImageBitmap, ink: number): Answer {
       context.scale(DENSITY, DENSITY);
       context.fillText(shown, x / DENSITY, baseline / DENSITY);
       context.restore();
+      placed.push({ shown, x, baseline });
     }
     const drawn = context.getImageData(0, 0, width, height).data;
     const glyphs = new Uint8Array(width * height);
     // A pixel at least a quarter covered counts as letter.
     for (let at = 0; at < glyphs.length; at++) glyphs[at] = (drawn[at * 4 + 3] ?? 0) > 64 ? 1 : 0;
-    const { share, spread } = paintFeatures(paint, dilate(glyphs, width, height, HALO), ink);
-    return {
-      on: share > BLENDED_SHARE || spread > BUSY_SPREAD,
-      width: Math.ceil(widest + 2 * PAD_X),
-      share,
-      spread,
-    };
+    const ratios = contrasts(paint, ink);
+
+    // Each letter on its own: its ring is the letter grown by the halo, less every letter's own strokes.
+    const shares: number[] = [];
+    for (const { shown, x, baseline } of placed) {
+      context.clearRect(0, 0, width, height);
+      context.save();
+      context.scale(DENSITY, DENSITY);
+      context.fillText(shown, x / DENSITY, baseline / DENSITY);
+      context.restore();
+      const alone = context.getImageData(0, 0, width, height).data;
+      const mask = new Uint8Array(width * height);
+      for (let at = 0; at < mask.length; at++) mask[at] = (alone[at * 4 + 3] ?? 0) > 64 ? 1 : 0;
+      const ring = dilate(mask, width, height, HALO);
+      let count = 0;
+      let gone = 0;
+      for (let at = 0; at < ring.length; at++) {
+        if (!ring[at] || glyphs[at]) continue;
+        count++;
+        if ((ratios[at] ?? 21) < EDGE_CONTRAST) gone++;
+      }
+      if (count) shares.push(gone / count);
+    }
+    const worst = worstTwo(shares);
+    return { on: worst > LOST_EDGE, width: Math.ceil(widest + 2 * PAD_X), lost: worst };
   } finally {
     host.replaceChildren();
   }
