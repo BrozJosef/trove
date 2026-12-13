@@ -2,11 +2,6 @@
 
 Decisions Josef has made about Trove's look and feel. Newest first.
 
-## 2026-12-13: a cover name gets a label only where a letter loses its edge, and the name is a calmer byline (canvas page "The book", board CoverNamesTune; approved by Josef)
-
-- The label now shows only where the paint around a letter is within 1.5:1 of the ink, over more than 22% of the two worst letters' edges. A gentle tonal sky never earns one (Josef: "a few unnecessary name background blocks"). Labels on the app's covers went from 31 to 12.
-- The name is smaller and sits lower: 12px instead of 13, still 700, tracking .13em, 12px under the title, and an even margin inside the label (Josef: "the balance is still not right").
-
 ## 2026-12-10: the contents page shows the whole scene under a dot screen, and summaries are gone (canvas page "The book", board ContentsScene, "B without summaries"; approved by Josef)
 
 - The whole painting sits behind the contents page; the words sit on a paper dot screen, with no paper boxes behind titles or numbers. The long soft fade (A) and the narrower contents (C) were set aside, as were the denser screen (B1) and the lighter art (B2).
