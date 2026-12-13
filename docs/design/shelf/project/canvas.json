@@ -2038,6 +2038,14 @@
       "w": 1760,
       "x": 22560,
       "y": 0
+    },
+    "CoverNamesTune.dc.html": {
+      "h": 3979,
+      "page": "opening",
+      "title": "Cover names · fewer labels, a calmer name",
+      "w": 1760,
+      "x": 15040,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -2459,7 +2467,8 @@
     "CoverNamesFix.dc.html",
     "CoverNamesRule.dc.html",
     "BrandMore.dc.html",
-    "SearchRefine.dc.html"
+    "SearchRefine.dc.html",
+    "CoverNamesTune.dc.html"
   ],
   "pages": [
     {
