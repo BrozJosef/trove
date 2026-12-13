@@ -2046,6 +2046,14 @@
       "w": 1760,
       "x": 15040,
       "y": 0
+    },
+    "PickEmpty.dc.html": {
+      "h": 3294,
+      "page": "open",
+      "title": "Shelf · the pick band with no book to pick",
+      "w": 1760,
+      "x": 1880,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -2468,7 +2476,8 @@
     "CoverNamesRule.dc.html",
     "BrandMore.dc.html",
     "SearchRefine.dc.html",
-    "CoverNamesTune.dc.html"
+    "CoverNamesTune.dc.html",
+    "PickEmpty.dc.html"
   ],
   "pages": [
     {
