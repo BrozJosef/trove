@@ -301,7 +301,7 @@ right page behind the words, and the contents sit on a screen of paper-coloured 
 **Mock code:** `docs/design/shelf/handoff-contents/` (`contents-mock.css` and `contents-mock.js` are what drew the board
 on the running app; the approved option is the `fd-bn` class with the `fd-b` rules). Questions go to UI Design.
 
-### Build handoff: a label under the author's name, only where the name blends (canvas page "The book", board `CoverNames`, "The label, hugging the name"; approved by Josef 2026-12-10; built 2026-12-10 in `842dfa51`, `web/src/ui/art/nameLabel.ts`; the general legibility rule below is being built)
+### Build handoff: a label under the author's name, only where the name blends (canvas page "The book", board `CoverNames`, "The label, hugging the name"; approved by Josef 2026-12-10; built 2026-12-10 in `842dfa51`, `web/src/ui/art/nameLabel.ts`; revised 2026-12-13, rule and balance, on `josef/cover-names-tune` `2700ced8`)
 
 **What.** On a few watercolour covers the author's name lands on busy paint and blends in (thread, umbrellas,
 sunflowers on the 12-cover test). On those covers only, the name sits on a flat label in the cover's own ground
@@ -311,8 +311,9 @@ sure we implement good logic on when to show it and when not, so it doesn't appe
 **The label.**
 - Fill: the art's ground colour, `nameGround`, a new field per art in `ui/art/watercolor/manifest.json` (below). Flat,
   square like the book, no radius, no border, no shadow, no fade.
-- Padding: the name's existing `2px 3px 1px` (× `--bs`), and the existing `-3px` left margin, so the letters don't move
-  when the label turns on.
+- Padding: the name's own `3px 4px 2.5px` (× `--bs`) and `-4px` left margin, so the letters don't move when the label
+  turns on. **The name (2026-12-13, CoverNamesTune):** a byline, not a second title. 12px (was 13), weight 700,
+  tracking .13em (was .16), 12px under the title (was 8). The readers' cover type (`.br-cover-type > span`) matches.
 - Width: hugs the name's **widest line**, never the column. A two-line name ("Elizabeth / Clayborne") ends at
   "Clayborne" + its padding, not at the cover's right edge. CSS alone can't shrink a wrapped box, so set the name's
   `width` to its widest line once fonts are ready: a `Range` over the name's text, `max(getClientRects().width)` +
@@ -323,18 +324,7 @@ sure we implement good logic on when to show it and when not, so it doesn't appe
 1. **What's measured:** the art itself (the cover file), not the rendered page, under the rectangle the name's text
    occupies (its line boxes, not the column). Map the rectangle into the image with the same `object-fit: cover`
    crop the cover uses.
-2. **Proposed revision (2026-12-13, board `CoverNamesTune`; awaiting Josef; code on `josef/cover-names-tune`).** Josef: "a few unnecessary name background blocks, the balance is still not right." The test below also fired on gentle tonal skies (cream on a dusk city at about 2.2:1 reads well). Replace it with: for each letter, the paint in a 1.5px ring around it (the letter's own mask dilated by 3 device px at 2x, less every letter's strokes); the letter's edge is lost where that paint is within **1.5:1** of `coverInk`. The name gets a label when its **two worst letters** lose more than **22%** of their edge on average. On the app's 179 test covers, labels go from 31 to 12 (local shelf 7 to 1), and none is added. On the 400 mock cases judged by eye, they go from 100 to 37, again with none added. **Balance, same revision:** the name is 12px (was 13), still 700, tracking .13em (was .16), 12px under the title (was 8), left margin −4px, and padding `3px 4px 2.5px` (was `2px 3px 1px`) × `--bs`. The readers' cover type (`.br-cover-type > span`) matches.
-2. **The test (2026-12-10, general legibility rule, board `CoverNamesRule`).** Measure only the paint the letters
-   touch: each glyph of the name plus 1.5px around it (the glyph mask dilated by 1.5px), in the art itself, in the
-   176 × 257 frame. The name gets a label when **either**
-   - **it blends:** more than **2%** of that paint is under **2.5:1** WCAG contrast with `coverInk`, **or**
-   - **it's busy:** the lightness spread of that paint (standard deviation of CIE L*, 0–100) is over **12**
-     (streaks, flocks, brushwork behind the strokes).
-   No per-art lists, exceptions or tuning for one cover. Calibrated on 400 cases (40 arts × 5 title lengths × a one-
-   and a two-line name), each judged by eye; thresholds picked on 32 arts and checked on 8 held out: 1 false positive
-   and 1 miss out of 80 there, 10 and 8 out of 320 in training. The box-wide "share under 3:1" rule did worse (15 false
-   positives in training). Data: `docs/design/shelf/handoff-cover-names/calibration-400.json`; features:
-   `glyph_features.py`.
+2. **The test (revised 2026-12-13, board `CoverNamesTune`; approved by Josef 2026-12-13).** Per letter: the paint in a 1.5px ring around it, which is the letter's own mask dilated by 3 device px at 2x, less every letter's strokes. The letter's edge is lost where that paint is within **1.5:1** of `coverInk`. The name gets a label when its **two worst letters** lose more than **22%** of their edge on average. A soft, even ground keeps every edge, even at about 2.2:1 (cream on a dusk city), while a tree, palm, mountain, skyline or whale under a letter does not. No per-art lists. It replaces the 2026-12-10 rule (more than 2% of the paint under 2.5:1, or an L* spread over 12), which also labelled gentle tonal skies (Josef: "a few unnecessary name background blocks"). Counts: on 179 app covers, 31 labels became 12 (local shelf 7 to 1), with none added. On the 400 mock cases judged by eye, 100 became 37.
    **Glyph mask in the browser:** for each character of the name, take its rectangle with a `Range` over that one
    character, and `fillText` the character into an offscreen canvas at that position, in the name's computed font
    (so letter spacing needs no canvas support). Dilate by 1.5px (3 device px at 2x), then read the art's pixels under
