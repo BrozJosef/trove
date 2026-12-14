@@ -248,6 +248,14 @@ async def limit_attempts(request: Request, database: AsyncDatabase, action: str,
         raise too_many_attempts(expires_at)
 
 
+async def forgive_attempt(request: Request, database: AsyncDatabase, action: str, seconds: int) -> None:
+    """Take back the attempt `limit_attempts` counted, once it turned out right, so only failures add up: a
+    classroom signs in from one campus address. Counted first and refunded, so guesses sent together can't
+    all slip under the limit."""
+    key, _ = _window(f"{action}:{client_address(request)}", seconds)
+    await database.auth_attempts.update_one({"_id": key, "count": {"$gt": 0}}, {"$inc": {"count": -1}})
+
+
 # Wrong passwords for one account, from anywhere, before it waits out the window: the per-address limit alone
 # lets many addresses guess at one account. High enough that a member mistyping never meets it.
 LOGIN_FAILURES_PER_ACCOUNT, LOGIN_FAILURE_SECONDS = 20, 900

@@ -121,4 +121,31 @@ describe("ResetPasswordPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start over" }));
     expect(screen.getByRole("button", { name: "Send me a code" })).toBeTruthy();
   });
+
+  it("chooses a password straight after confirming, then goes on into the interview", async () => {
+    api.POST.mockResolvedValue(ok);
+    auth.signIn.mockResolvedValue(undefined);
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/reset-password",
+            search: "?email=sam%40case.edu",
+            state: { choose: true, joining: true },
+          },
+        ]}
+      >
+        <Routes>
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/interview" element={<p>Interview</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { name: "Choose a password." })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Code"), { target: { value: "123456" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a long new passphrase" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set password" }));
+    expect(await screen.findByText("Interview")).toBeTruthy();
+  });
 });

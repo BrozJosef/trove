@@ -102,9 +102,11 @@ async def sign_up_again(
     return await resend_code(database, email, now)
 
 
-async def check_code(database: AsyncDatabase, email: str, code: str, now: datetime) -> str | None:
+async def check_code(
+    database: AsyncDatabase, email: str, code: str, now: datetime
+) -> tuple[str, bool] | None:
     """Verify the account if the code is right. Every try counts; after 5 wrong ones the code is dead
-    until a new one is sent. Returns the user's id, or None. The code is checked against the one account it
+    until a new one is sent. Returns (user_id, password_dropped), or None. The code is checked against the one account it
     was sent for (its hash is bound to that account's id). On a contested account the password set at sign-up
     is dropped: the person verifying is signed in, and sets their own password with a reset."""
     user = await database.users.find_one_and_update(
@@ -126,7 +128,7 @@ async def check_code(database: AsyncDatabase, email: str, code: str, now: dateti
     await database.users.update_one(
         {"_id": user["_id"]}, {"$set": {"verified": True}, "$unset": {"verification": "", **dropped}}
     )
-    return user["_id"]
+    return user["_id"], "password_hash" in dropped
 
 
 # Password resets use the same kind of code, kept apart from the sign-up one so asking for a reset
@@ -138,12 +140,24 @@ def reset_digest(user_id: str, code: str) -> str:
 
 
 async def start_password_reset(database: AsyncDatabase, email: str, now: datetime) -> tuple[str, str] | None:
-    """A reset code for an active account, unless one was sent in the last minute.
+    """A reset code for an active account, unless one was sent in the last minute or the inbox has had its
+    codes for this hour.
 
     Returns (user_id, code), or None when there is nothing to send; the caller answers the same either way.
     """
-    user = await database.users.find_one({"email": email, "is_active": True}, {"_id": 1})
+    user = await database.users.find_one(
+        {"email": email, "is_active": True}, {"_id": 1, "password_reset.sent_at": 1}
+    )
     if user is None:
+        return None
+    sent_at = (user.get("password_reset") or {}).get("sent_at")
+    if sent_at is not None and _aware(sent_at) > now - timedelta(seconds=RESEND_SECONDS):
+        return None
+    # Its own count: sign-up codes don't use up the reset ones.
+    allowed, _ = await count_attempt(
+        database, f"reset-codes:{email}", CODES_PER_EMAIL, CODES_PER_EMAIL_SECONDS
+    )
+    if not allowed:
         return None
     code, record = new_verification(user["_id"], now)
     record["code_hash"] = reset_digest(user["_id"], code)
