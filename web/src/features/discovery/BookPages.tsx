@@ -82,7 +82,7 @@ export function AuthorPlate({
 }) {
   if (state) return <div className="bp-plate bp-plate-state">{state}</div>;
   return (
-    <div className="bp-plate">
+    <div className="bp-plate" data-bare={!topics?.length || undefined}>
       {withSun && <Sun />}
       <p className="bp-of">The author</p>
       <h2 className={author.length > LONG_NAME ? "bp-name bp-name-long" : "bp-name"}>{author}</h2>

@@ -934,3 +934,17 @@
     animation: none;
   }
 }
+
+/* The small grey lines that can sit on the floor's dots get a white highlight hugging the words, no box (Josef,
+   2026-12-13): the password hint and the line under Create account. */
+.auth-form .field > small {
+  justify-self: start;
+  padding: 0 var(--s-1);
+  background: var(--white);
+}
+.auth .legal-agree > span {
+  padding: 1px var(--s-1);
+  background: var(--white);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}

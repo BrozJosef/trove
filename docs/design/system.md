@@ -1111,6 +1111,7 @@ This is one design for every open book: a reader's book, an unclaimed book, the 
   - Dots sit on a 7px grid and grow from nothing to 2.1px toward the heart.
   - **One colour: the book's colour (the warm accent taken from its art).** There is no blend to the page ink as on the boards.
   - It prints at 55%, so it can pass under the chips.
+  - **With no chips** (Josef, 2026-12-13): it must never reach the summary. It sits 105px lower, prints at 40%, and the plate's foot deepens to 44px (`--s-7`). The phone's author page already keeps it far below the words.
   - Dot tone only: no blur, no gradient fills.
 - **Right page:** the contents, set like a printed contents page.
   - The title in serif 44.
@@ -2709,3 +2710,9 @@ Marks everything the Librarian says, so its words never read as the member's or 
 - Replaces the thin pen nib used on the search boards before.
 - The inline glyph is the filled outline with its viewBox cut to the true bounds (`spec.py` in the board scripts), set
   at .62em and centred on the first line of the text beside it.
+
+### A highlight under small lines on the dots (Josef, 2026-12-13, Trove UI Fixes; built: `web/src/features/auth/Auth.css`)
+
+The small grey lines of Join that can sit on the floor's dot gradient (the password hint and the line under Create
+account) get a tight `--white` band that hugs the words, `--s-1` at the sides, repeated on each wrapped line. It is a
+highlight, not a box: no border, no radius, no shadow.
