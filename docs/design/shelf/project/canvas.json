@@ -2030,6 +2030,30 @@
       "w": 1760,
       "x": 1880,
       "y": 0
+    },
+    "SearchRefine.dc.html": {
+      "h": 2804,
+      "page": "search",
+      "title": "Librarian search · the question beside the books",
+      "w": 1760,
+      "x": 22560,
+      "y": 0
+    },
+    "CoverNamesTune.dc.html": {
+      "h": 6239,
+      "page": "opening",
+      "title": "Cover names · fewer labels, a calmer name",
+      "w": 1760,
+      "x": 15040,
+      "y": 0
+    },
+    "PickEmpty.dc.html": {
+      "h": 3294,
+      "page": "open",
+      "title": "Shelf · the pick band with no book to pick",
+      "w": 1760,
+      "x": 1880,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -2450,7 +2474,10 @@
     "CoverNames.dc.html",
     "CoverNamesFix.dc.html",
     "CoverNamesRule.dc.html",
-    "BrandMore.dc.html"
+    "BrandMore.dc.html",
+    "SearchRefine.dc.html",
+    "CoverNamesTune.dc.html",
+    "PickEmpty.dc.html"
   ],
   "pages": [
     {
