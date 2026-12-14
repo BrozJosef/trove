@@ -21,6 +21,8 @@ const FIRST_HOUR = 7;
 const LAST_HOUR = 23;
 const ROWS = (LAST_HOUR - FIRST_HOUR) * 2;
 const ROW_PX = 18;
+/** Past this hour, today has no daytime left to offer. */
+const DAY_ENDS = 18;
 /** The hour label sits across its line; this much above the line keeps it whole when the week opens there. */
 const HOUR_LABEL_ROOM = 12;
 const ARROW_LEFT = (
@@ -83,13 +85,31 @@ export type GridProps = {
   note?: string | null;
 };
 
+/** The week a grid opens on: the first free time's. With none painted yet, the first week that still has daytime, so
+ *  it never opens on a Sunday evening with nothing left. */
+function openingWeek(mode: GridProps["mode"], slots: Set<number>, from: Date, until: Date): Date {
+  if (mode === "pick") {
+    const first = slots.size ? Math.min(...slots) : from.getTime();
+    return weekStart(new Date(Math.max(first, from.getTime())));
+  }
+  const ahead = [...slots].filter((at) => usable(at, from, until));
+  if (ahead.length) return weekStart(new Date(Math.min(...ahead)));
+  return weekStart(from.getHours() < DAY_ENDS ? from : addDays(from, 1));
+}
+
 export function WeekGrid(props: GridProps) {
   const { slots, from, until, mode } = props;
-  const firstWeek = useMemo(() => {
-    const first = mode === "pick" && slots.size ? Math.min(...slots) : from.getTime();
-    return weekStart(new Date(Math.max(first, from.getTime())));
-  }, [mode, slots, from]);
-  const [monday, setMonday] = useState(firstWeek);
+  const firstWeek = useMemo(() => openingWeek(mode, slots, from, until), [mode, slots, from, until]);
+  // The week the member is on, once they are on one. Picking holds the week it opened with; painting follows the
+  // free time as it arrives, until a press or an arrow.
+  const [held, setMonday] = useState<Date | null>(() => (mode === "pick" ? firstWeek : null));
+  const monday = held ?? firstWeek;
+  const onPaint =
+    props.onPaint &&
+    ((next: Set<number>) => {
+      setMonday(monday);
+      props.onPaint?.(next);
+    });
   const lastWeek = weekStart(until);
   const canBack = monday.getTime() > weekStart(from).getTime();
   const canOn = monday.getTime() < lastWeek.getTime();
@@ -122,7 +142,11 @@ export function WeekGrid(props: GridProps) {
         </span>
       </div>
       {props.note && <p className="wk-note">{props.note}</p>}
-      {props.narrow ? <DayList {...props} days={days} /> : <Grid {...props} days={days} />}
+      {props.narrow ? (
+        <DayList {...props} onPaint={onPaint} days={days} />
+      ) : (
+        <Grid {...props} onPaint={onPaint} days={days} />
+      )}
     </div>
   );
 }
@@ -315,12 +339,15 @@ function DayList({
 }: GridProps & { days: Date[] }) {
   const firstWithSlots = days.find((day) => daySlots(day).some((at) => slots.has(at)));
   const firstOpen = days.find((day) => daySlots(day).some((at) => usable(at, from, until)));
-  const [chosen, setChosen] = useState<Date>(firstWithSlots ?? firstOpen ?? (days[0] as Date));
+  const opening = firstWithSlots ?? firstOpen ?? (days[0] as Date);
+  // As with the week: picking holds the day it opened with; painting follows the free time until a press.
+  const [held, setChosen] = useState<Date | null>(() => (mode === "pick" ? opening : null));
   // A new week opens on its first day with something in it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new week is what calls for a new day
   useEffect(() => {
-    setChosen(firstWithSlots ?? firstOpen ?? (days[0] as Date));
+    setChosen(mode === "pick" ? opening : null);
   }, [days[0]?.getTime()]);
+  const chosen = held ?? opening;
   const all = daySlots(chosen).filter((at) => usable(at, from, until) && (mode === "paint" || slots.has(at)));
   return (
     <div className="wk-phone">
@@ -362,6 +389,7 @@ function DayList({
                 onClick={() => {
                   if (mode === "pick") onPick?.(at);
                   else if (onPaint) {
+                    setChosen(chosen);
                     const next = new Set(slots);
                     if (next.has(at)) next.delete(at);
                     else next.add(at);
