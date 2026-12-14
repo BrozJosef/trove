@@ -171,16 +171,29 @@ function Grid({
   // Dragging paints (or clears, when it started on paint) every half-hour it crosses.
   const drag = useRef<{ fill: boolean; next: Set<number>; last: number } | null>(null);
 
-  // Open on the first free time, or at 9 in the morning.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only where the week opens, once
+  // Open on the first free time, or at 9 in the morning. Painting, the free time can arrive after the grid: it
+  // scrolls to it then, so none is sent unseen, unless the member has scrolled or painted, when the view is theirs.
+  const opened = useRef<number | null>(null);
+  const painted = useRef(false);
+  const arrived = slots.size > 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only where the week opens, and once when free time arrives
   useLayoutEffect(() => {
     const element = body.current;
     if (!element) return;
-    const hours = [...slots].map((at) => new Date(at).getHours()).filter((hour) => hour >= FIRST_HOUR);
+    if (opened.current !== null) {
+      if (mode !== "paint" || !arrived || painted.current || element.scrollTop !== opened.current) return;
+    }
+    const end = addDays(days[0] as Date, 7).getTime();
+    const shown =
+      mode === "paint"
+        ? [...slots].filter((at) => usable(at, from, until) && at >= (days[0] as Date).getTime() && at < end)
+        : [...slots];
+    const hours = shown.map((at) => new Date(at).getHours()).filter((hour) => hour >= FIRST_HOUR);
     const hour = Math.max(FIRST_HOUR, Math.min(hours.length ? Math.min(...hours) - 1 : 9, LAST_HOUR - 8));
     // A little above the hour, so its label shows whole at the top.
     element.scrollTop = Math.max(0, (hour - FIRST_HOUR) * 2 * ROW_PX - HOUR_LABEL_ROOM);
-  }, []);
+    opened.current = element.scrollTop;
+  }, [arrived]);
 
   function slotAt(event: PointerEvent<HTMLElement>, day: Date): number | null {
     const box = event.currentTarget.getBoundingClientRect();
@@ -195,6 +208,7 @@ function Grid({
     if (at === null || !usable(at, from, until)) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
+    painted.current = true;
     const next = new Set(slots);
     const fill = !next.has(at);
     if (fill) next.add(at);
@@ -308,6 +322,7 @@ function Grid({
                       if (mode === "pick") onPick?.(at);
                       // A press from the keyboard toggles; the pointer already painted on its way down.
                       else if (event.detail === 0 && onPaint) {
+                        painted.current = true;
                         const next = new Set(slots);
                         if (next.has(at)) next.delete(at);
                         else next.add(at);
