@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { ExpressionName } from "./expressions";
 import { RigState, stillPaths } from "./rig";
+import { prefersReducedMotion, useRigFrames } from "./useRigFrames";
 
 // The Librarian's spectacles, alive: the spring rig (rig.ts) stepped every animation frame. The paths are written
 // straight to the DOM through refs, so React doesn't re-render sixty times a second. First paint, and reduced motion
 // always, is the still rest pose: the approved glyph.
 
 const REST = stillPaths();
-// A slow frame or a tab coming back must not hand the springs a huge step.
-const MAX_DT = 1 / 30;
 // The board's wrap(): room around the glyph (pad 10) for the moves, the lean of the lettering. It sets the size and
 // place on the page only: the biggest moves reach past it (surprise lifts to -26, fetch swings to 122, nod dips to
 // 51), so the drawing isn't clipped to it, and each place that shows the rig leaves room around it for them (ROOM).
@@ -18,12 +17,6 @@ const VIEW_BOX = "-16 -14 136 68";
 /** When `enter`'s drop has reached the box (its top passes the box's top at about 0.47s). */
 const ENTER_LANDS_MS = 550;
 export const ROOM = { top: 12, right: 2.5, bottom: 0, left: 0 };
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
-  );
-}
 
 export function LibrarianRig({
   expression,
@@ -81,46 +74,14 @@ export function LibrarianRig({
     if (!still) rig.setThen(then);
   }, [rig, then, still]);
 
-  useEffect(() => {
-    if (still) return;
-    const r = rig;
-    let frame = 0;
-    let last: number | null = null;
-
-    const draw = () => {
-      const p = r.paths();
-      leftRef.current?.setAttribute("d", p.left);
-      rightRef.current?.setAttribute("d", p.right);
-      bridgeRef.current?.setAttribute("d", p.bridge);
-      bridgeRef.current?.setAttribute("stroke-width", String(p.bridgeWidth));
-      groupRef.current?.setAttribute("opacity", String(r.opacity));
-    };
-    const tick = (now: number) => {
-      const dt = last === null ? 1 / 60 : Math.min(MAX_DT, Math.max(0, (now - last) / 1000));
-      last = now;
-      r.step(dt);
-      draw();
-      frame = requestAnimationFrame(tick);
-    };
-    const start = () => {
-      if (frame || document.hidden) return;
-      last = null;
-      frame = requestAnimationFrame(tick);
-    };
-    const stop = () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
-    };
-    // Hidden, it rests; back, it simply carries on with whatever it was doing, and nothing new plays.
-    const onVisibility = () => (document.hidden ? stop() : start());
-
-    document.addEventListener("visibilitychange", onVisibility);
-    start();
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      stop();
-    };
-  }, [rig, still]);
+  useRigFrames(rig, still, () => {
+    const p = rig.paths();
+    leftRef.current?.setAttribute("d", p.left);
+    rightRef.current?.setAttribute("d", p.right);
+    bridgeRef.current?.setAttribute("d", p.bridge);
+    bridgeRef.current?.setAttribute("stroke-width", String(p.bridgeWidth));
+    groupRef.current?.setAttribute("opacity", String(rig.opacity));
+  });
 
   return (
     <svg

@@ -196,6 +196,48 @@
   mask-composite: intersect;
 }
 
+/* No book to show (board PickEmpty, Josef 2026-12-13): the words centred on the left, the Librarian's spectacles
+   reading where the book would be, on the same rays. */
+.feature.feature-empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-right: 428px;
+}
+.feature-empty .page-title {
+  margin-top: 0;
+}
+.feature-empty .feature-action {
+  display: none;
+}
+.feature-empty .feature-reason {
+  flex: none;
+  text-wrap: balance;
+}
+.feature-empty-art {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 96px;
+  display: flex;
+  align-items: center;
+}
+.feature .feature-empty-art .librarian-mark {
+  --mk-face: var(--white);
+  --mk-ink: var(--ink);
+  width: 300px;
+  height: auto;
+}
+.feature.feature-empty .burst {
+  --c: calc(100% - 246px) 50%;
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent, #000 48px),
+    radial-gradient(circle at var(--c), transparent 150px, #000 230px, #000 300px, transparent 420px);
+  mask-image:
+    linear-gradient(90deg, transparent, #000 48px),
+    radial-gradient(circle at var(--c), transparent 150px, #000 230px, #000 300px, transparent 420px);
+}
+
 /* ---------- The shelf blocks (ShelfBlocks, approved by Josef 2026-12-05) ---------- */
 /* White, a 2px ink line, no shadow; a screentone ground on the left that dissolves toward the words, which sit on a
    white chip so they never sit on dots. One block per member, full width and 92px tall (open browsing, 2026-12-06). */
@@ -520,6 +562,25 @@ button.book {
   .feature-text .page-title {
     font-size: 40px;
   }
+  /* A narrower band keeps the words their room: smaller spectacles, nearer the edge. */
+  .feature.feature-empty {
+    padding-right: 288px;
+  }
+  .feature-empty-art {
+    right: var(--s-7);
+  }
+  .feature .feature-empty-art .librarian-mark {
+    width: 212px;
+  }
+  .feature.feature-empty .burst {
+    --c: calc(100% - 150px) 50%;
+    -webkit-mask-image:
+      linear-gradient(90deg, transparent, #000 48px),
+      radial-gradient(circle at var(--c), transparent 110px, #000 180px, #000 240px, transparent 300px);
+    mask-image:
+      linear-gradient(90deg, transparent, #000 48px),
+      radial-gradient(circle at var(--c), transparent 110px, #000 180px, #000 240px, transparent 300px);
+  }
   .blk {
     gap: var(--s-4);
     padding: 0 var(--s-4) 0 var(--s-5);
@@ -672,6 +733,64 @@ button.book {
   }
   .feature-action .button {
     width: 100%;
+  }
+  /* The band hugs its words: a narrow title beside small spectacles, the line across under both. */
+  .feature.feature-empty {
+    display: block;
+    min-height: 0;
+    padding: 0 0 var(--s-5);
+  }
+  .feature-empty .feature-text {
+    min-height: 0;
+  }
+  .feature-empty .page-title {
+    max-width: 190px;
+  }
+  .feature.feature-empty .feature-reason {
+    padding-top: 18px;
+  }
+  .feature-empty-art {
+    top: 30px;
+    bottom: auto;
+    right: var(--s-5);
+    display: block;
+  }
+  .feature .feature-empty-art .librarian-mark {
+    width: 92px;
+  }
+  /* The small rays fade out above the line, so no word sits on them (raysClear.ts measures it). */
+  .feature.feature-empty .feature-rays {
+    inset: 0;
+    -webkit-mask-image: linear-gradient(
+      #000 calc(var(--words-below, 100%) - 20px),
+      transparent calc(var(--words-below, 100%) - 2px)
+    );
+    mask-image: linear-gradient(
+      #000 calc(var(--words-below, 100%) - 20px),
+      transparent calc(var(--words-below, 100%) - 2px)
+    );
+  }
+  .feature.feature-empty .burst {
+    --c: calc(100% - 70px) 52px;
+    inset: 0;
+    width: auto;
+    height: auto;
+    background: repeating-conic-gradient(
+      from 0deg at var(--c),
+      var(--white) 0 0.8deg,
+      transparent 0.8deg 3deg,
+      var(--white) 3deg 3.5deg,
+      transparent 3.5deg 10deg
+    );
+    opacity: 1;
+    -webkit-mask-image: radial-gradient(
+      circle at var(--c),
+      transparent 50px,
+      #000 58px,
+      #000 64px,
+      transparent 76px
+    );
+    mask-image: radial-gradient(circle at var(--c), transparent 50px, #000 58px, #000 64px, transparent 76px);
   }
   .front-desk {
     gap: var(--s-4);
