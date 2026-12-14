@@ -200,3 +200,22 @@ async def test_many_addresses_guessing_at_one_account_are_paused_until_a_reset(
     [(_, code)] = sent_codes
     assert (await reset(client, code)).status_code == 204
     assert (await login(client, NEW_PASSWORD)).status_code == 200
+
+
+async def test_one_inbox_gets_only_so_many_reset_codes_an_hour(
+    client, database, member, sent_codes, monkeypatch
+):
+    monkeypatch.setattr(get_settings(), "trusted_proxy_hops", 1)
+    for n in range(verification.CODES_PER_EMAIL + 3):
+        # Past the one-a-minute wait each time, from a new address each time.
+        await database.users.update_one(
+            {"email": MEMBER["email"], "password_reset": {"$exists": True}},
+            {"$set": {"password_reset.sent_at": datetime.now(UTC) - timedelta(minutes=2)}},
+        )
+        response = await client.post(
+            "/auth/password/forgot",
+            json={"email": MEMBER["email"]},
+            headers={"X-Forwarded-For": f"203.0.113.{n + 1}"},
+        )
+        assert response.status_code == 204
+    assert len(sent_codes) == verification.CODES_PER_EMAIL

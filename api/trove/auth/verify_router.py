@@ -4,43 +4,53 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from pymongo.asynchronous.database import AsyncDatabase
 
 from trove.auth.models import (
-    LoginResponse,
     ResendRequest,
     VerifyRequest,
+    VerifyResponse,
 )
 from trove.auth.service import (
     SESSION_SECONDS,
     create_session,
+    forgive_attempt,
     limit_attempts,
     require_csrf_header,
     set_session_cookie,
 )
-from trove.auth.verification import check_code, resend_code
+from trove.auth.verification import check_code, resend_code, start_password_reset
 from trove.core.database import get_database
-from trove.notifications.service import notify_verification_code, notify_welcome
+from trove.notifications.service import notify_password_reset_code, notify_verification_code, notify_welcome
 
 router = APIRouter(prefix="/auth", tags=["Verification"])
 
 
-@router.post("/verify", response_model=LoginResponse)
+@router.post("/verify", response_model=VerifyResponse)
 async def verify(
     data: VerifyRequest,
     request: Request,
     response: Response,
     background_tasks: BackgroundTasks,
     database: AsyncDatabase = Depends(get_database),
-) -> LoginResponse:
-    """Confirm an email address with the 6-digit code we sent. Signs the member in, as POST /auth/login does."""
+) -> VerifyResponse:
+    """Confirm an email address with the 6-digit code we sent. Signs the member in, as POST /auth/login does.
+    `needs_password` means the account has no password now: a reset code has been emailed, to set one with
+    POST /auth/password/reset."""
     require_csrf_header(request)
     await limit_attempts(request, database, "verify", limit=10, seconds=900)
-    user_id = await check_code(database, data.email, data.code, datetime.now(UTC))
-    if user_id is None:
+    now = datetime.now(UTC)
+    verified = await check_code(database, data.email, data.code, now)
+    if verified is None:
         raise HTTPException(status_code=400, detail="That code isn\u2019t right, or it has expired.")
+    await forgive_attempt(request, database, "verify", seconds=900)
+    user_id, needs_password = verified
+    if needs_password:
+        sent = await start_password_reset(database, data.email, now)
+        if sent is not None:
+            background_tasks.add_task(notify_password_reset_code, database, sent[0], sent[1], data.email)
     user = await database.users.find_one({"_id": user_id}, {"first_name": 1})
     background_tasks.add_task(notify_welcome, database, user_id, user["first_name"])
     token = await create_session(database, user_id)
     set_session_cookie(response, token)
-    return LoginResponse(access_token=token, expires_in=SESSION_SECONDS)
+    return VerifyResponse(access_token=token, expires_in=SESSION_SECONDS, needs_password=needs_password)
 
 
 @router.post("/verify/resend", status_code=204, response_class=Response)

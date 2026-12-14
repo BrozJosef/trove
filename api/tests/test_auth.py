@@ -333,3 +333,23 @@ async def test_a_failing_cleanup_keeps_the_account(client, monkeypatch):
     assert failed.status_code == 500 and failed.headers["X-Request-Id"]
     monkeypatch.setattr(service, "deletion_hooks", [])
     assert (await client.get("/auth/me", headers=headers)).status_code == 200
+
+
+async def test_only_wrong_passwords_count_toward_the_sign_in_limit(client):
+    """A class signs in from one campus address: successes don't use up the limit."""
+    await client.post("/auth/signup", json=SIGNUP)
+    right = {"email": SIGNUP["email"], "password": SIGNUP["password"]}
+    for _ in range(25):
+        assert (await client.post("/auth/login", json=right)).status_code == 200
+    wrong = {**right, "password": "not the right passphrase"}
+    for _ in range(10):
+        assert (await client.post("/auth/login", json=wrong)).status_code == 401
+    assert (await client.post("/auth/login", json=right)).status_code == 429
+
+
+async def test_a_classroom_can_sign_up_from_one_address(client):
+    for n in range(30):
+        response = await client.post("/auth/signup", json={**SIGNUP, "email": f"s{n}@example.com"})
+        assert response.status_code == 201, n
+    over = await client.post("/auth/signup", json={**SIGNUP, "email": "one-too-many@example.com"})
+    assert over.status_code == 429

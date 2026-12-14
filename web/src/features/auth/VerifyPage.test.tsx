@@ -25,6 +25,7 @@ function renderPage(url = "/verify?email=sam%40case.edu") {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  auth.verifyEmail.mockResolvedValue({ needsPassword: false });
   sessionStorage.clear();
 });
 
@@ -94,7 +95,7 @@ describe("VerifyPage", () => {
   });
 
   it("confirms the code and goes into the interview, which can be finished later", async () => {
-    auth.verifyEmail.mockResolvedValue(undefined);
+    auth.verifyEmail.mockResolvedValue({ needsPassword: false });
     renderPage();
     fireEvent.change(screen.getByLabelText("Code"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
@@ -108,7 +109,7 @@ describe("VerifyPage", () => {
     api.GET.mockResolvedValue({
       data: { id: "b1", title: "Small Town, Big Contracts", author_name: "Ana Diaz" },
     });
-    auth.verifyEmail.mockResolvedValue(undefined);
+    auth.verifyEmail.mockResolvedValue({ needsPassword: false });
     renderPage();
     fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
@@ -143,5 +144,20 @@ describe("VerifyPage", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Send me a new code" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Too many attempts");
+  });
+
+  it("goes on to choosing a password when the account was left without one", async () => {
+    auth.verifyEmail.mockResolvedValue({ needsPassword: true });
+    render(
+      <MemoryRouter initialEntries={["/verify?email=sam%40case.edu"]}>
+        <Routes>
+          <Route path="/verify" element={<VerifyPage />} />
+          <Route path="/reset-password" element={<p>Choose one</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText("Code"), { target: { value: "482915" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(screen.getByText("Choose one")).toBeTruthy());
   });
 });

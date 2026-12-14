@@ -335,6 +335,7 @@ Joining (Josef, 2026-12-05, replacing the case.edu rule of 2026-11-16, A2, Danie
 
 - **Anyone can sign up with any email address.** No case.edu address and no invite is needed.
 - **Every sign-up confirms its email** with a 6-digit code sent to it, whatever the domain. Nothing about the member is inferred from the address.
+- **Two sign-ups with different passwords** before confirming leave the account with neither. Whoever confirms is sent a second code and chooses a password straight away (bug A3, 2026-12-14).
 - **Student, alum or not part of CWRU is self-declared** in "Your place in the CWRU community", as above.
 - **An invite is just the sign-up link** (Josef, 2026-12-07: "not tagged to the user, just literally a link to the
   site"). "Copy an invite link" in Settings copies the site's sign-up address: nothing is made, counted or expires,

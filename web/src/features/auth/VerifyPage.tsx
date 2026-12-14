@@ -15,7 +15,7 @@ import {
   QuietButton,
 } from "./AuthLayout";
 import { useAuth } from "./AuthProvider";
-import { forgetJoin, joinReturn, markFinishLater, takeJoinReturn } from "./joinReturn";
+import { finishJoin, joinReturn } from "./joinReturn";
 import { useRequestedBook } from "./RequestedBook";
 
 // A new member confirms the code we emailed to their address (docs/trove.md §9.2).
@@ -61,15 +61,17 @@ export function VerifyPage() {
     setError(null);
     setResent(false);
     try {
-      await verifyEmail(email.trim(), code.trim());
-      // On to the checkout or the search they joined for; joining from the front page goes into the interview.
-      const next = joining ? takeJoinReturn() : null;
-      forgetJoin();
-      if (next) navigate(next.to, { state: next.state });
-      else {
-        markFinishLater(true);
-        navigate("/interview");
+      const { needsPassword } = await verifyEmail(email.trim(), code.trim());
+      // Two sign-ups with different passwords left the account with none: choose one before going on.
+      if (needsPassword) {
+        navigate(`/reset-password?email=${encodeURIComponent(email.trim())}`, {
+          state: { choose: true, joining },
+        });
+        return;
       }
+      // On to the checkout or the search they joined for; joining from the front page goes into the interview.
+      const next = finishJoin(joining);
+      navigate(next.to, { state: next.state });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Something went wrong.");
     } finally {
