@@ -1109,6 +1109,7 @@ This is one design for every open book: a reader's book, an unclaimed book, the 
   - Dots sit on a 7px grid and grow from nothing to 2.1px toward the heart.
   - **One colour: the book's colour (the warm accent taken from its art).** There is no blend to the page ink as on the boards.
   - It prints at 55%, so it can pass under the chips.
+  - **With no chips** (Josef, 2026-12-13): it must never reach the summary. It sits 105px lower, prints at 40%, and the plate's foot deepens to 44px (`--s-7`). The phone's author page already keeps it far below the words.
   - Dot tone only: no blur, no gradient fills.
 - **Right page:** the contents, set like a printed contents page.
   - The title in serif 44.

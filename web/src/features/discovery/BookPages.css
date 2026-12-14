@@ -32,6 +32,15 @@
   opacity: 0.55;
   pointer-events: none;
 }
+/* With no chips under it, the summary would sit on the dots (Josef, 2026-12-13): the sun sinks to a faint low rise in
+   a deeper foot, its top under the words. */
+.bp-plate[data-bare] {
+  padding-bottom: var(--s-7);
+}
+.bp-plate[data-bare] > .bp-sun {
+  translate: -50% 105px;
+  opacity: 0.4;
+}
 /* A short rule on each side, 14px from the words (board CwruMark). */
 .bp-of {
   display: flex;
