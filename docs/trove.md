@@ -480,7 +480,7 @@ Joining (Josef, 2026-12-05, replacing the case.edu rule of 2026-11-16, A2, Danie
   - The video link must start with `https://`. A place to meet is an optional short note for people who are both nearby.
   - The calendar invite (.ics) is a download for each person. Nobody is emailed when a time is confirmed; that waits on messages (C3).
   - Deleting an account removes the member's meetings, for both people, through `auth.on_account_deleted`.
-  - One reminder email per person, sent once the meeting is within 24 hours. It respects the email switch. There is no scheduled job yet, so it goes out when someone opens a meeting page.
+  - One reminder email per person, sent once the meeting is within 24 hours. It respects the email switch. The app checks every 10 minutes, so it goes out even if nobody opens a page.
 - **2026-11-16, the reveal (C2, Ellie):**
   - On accept, both people see each other's contact details on the Checkouts page (the sign-in email, plus LinkedIn and phone if added), read fresh from Settings.
   - Both get an email that only links to Trove; contact details are never copied into emails. It respects each member's email switch.

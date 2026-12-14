@@ -14,7 +14,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from trove.auth.service import full_names_of, on_account_deleted
 from trove.checkouts.service import ACCEPTED, get_checkout_for
-from trove.meetings.models import PICK_DAYS, PICK_LEAD_HOURS, SLOT_MINUTES
+from trove.meetings.models import PICK_DAYS, PICK_LEAD_HOURS, SLOT_MINUTES, clean_text
 from trove.notifications.service import notify_meeting_reminder
 
 REMINDER_HOURS = 24  # the reminder goes out when the meeting is this close
@@ -269,6 +269,14 @@ def can_pick(stretches: list[tuple[datetime, datetime]], start: datetime) -> boo
     return any(begin <= start and start + HALF_HOUR <= end for begin, end in stretches)
 
 
+def check_free_time(stretches: list[tuple[datetime, datetime]], now: datetime) -> None:
+    """Raise MeetingRefused if these can't be shared. Saying yes checks them first, so a refusal there leaves
+    the checkout unanswered."""
+    _, latest = pick_window(now)
+    if any(start > latest for start, _ in stretches):
+        raise MeetingRefused(422, f"Share times up to {PICK_DAYS // 7} weeks ahead.")
+
+
 async def share_free_time(
     database: AsyncDatabase,
     checkout: dict,
@@ -285,9 +293,7 @@ async def share_free_time(
     """
     from trove.checkouts.service import still_accepted
 
-    _, latest = pick_window(now)
-    if any(start > latest for start, _ in stretches):
-        raise MeetingRefused(422, f"Share times up to {PICK_DAYS // 7} weeks ahead.")
+    check_free_time(stretches, now)
     kept = merged([(start, end) for start, end in stretches if end > now])
     stored = [{"start": start, "end": end} for start, end in kept]
     meeting = await _ensure(database, checkout, now)
@@ -505,7 +511,8 @@ async def set_details(
 
 
 def _escape(text: str) -> str:
-    return text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+    # Also here, for links and notes saved before they were cleaned on the way in.
+    return clean_text(text).replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
 
 
 def _fold(line: str) -> list[str]:
@@ -563,8 +570,7 @@ async def due_reminders(database: AsyncDatabase, now: datetime) -> list[dict]:
 async def send_reminders(database: AsyncDatabase) -> None:
     """Remind both people about meetings starting within a day; each reminder goes out once.
 
-    There is no scheduled job, so this runs lazily: whenever anyone opens a meeting page or their Checkouts
-    page, so a reminder doesn't wait on someone opening that very meeting.
+    Runs on a timer in the app (main.py), and also when anyone opens a meeting page or their Checkouts page.
     """
     meetings = await due_reminders(database, datetime.now(UTC))
     for meeting in meetings:

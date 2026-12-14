@@ -39,6 +39,8 @@ def no_real_email(monkeypatch):
     monkeypatch.setattr(get_settings(), "ai_mode", "real")
     # Most tests sign up with example.com addresses; the verification tests turn this back on.
     monkeypatch.setattr(get_settings(), "verification_required", False)
+    # No timed jobs behind a test's back, even one that starts the app.
+    monkeypatch.setattr(get_settings(), "background_jobs", False)
     # A failed send is tried again after a pause; tests don't wait for it.
     monkeypatch.setattr(notification_service, "RETRY_DELAYS", (0, 0))
     yield

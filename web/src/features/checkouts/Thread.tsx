@@ -62,7 +62,7 @@ export function lineFor(message: ThreadMessage, checkout: Checkout): string {
   }
 }
 
-type Pending = { key: string; text: string; failed: boolean };
+type Pending = { key: string; text: string; failed: boolean; why?: string };
 
 export function Conversation({
   checkout,
@@ -70,6 +70,7 @@ export function Conversation({
   step,
   dock,
   onSent,
+  onRefused,
   newSince,
   closedNote,
   noBox = false,
@@ -81,6 +82,8 @@ export function Conversation({
   /** Something docked in the box's place (asking once before a cancel). */
   dock?: ReactNode;
   onSent: (message: ThreadMessage) => void;
+  /** A send the API refused: the conversation may have closed, so read it again. */
+  onRefused?: () => void;
   /** The first message that arrived since the last visit, for the New rule. */
   newSince: string | null;
   /** Said in the box's place when it can't be written in (E8, the other side). */
@@ -102,14 +105,16 @@ export function Conversation({
 
   async function send(text: string, key = `p${Date.now()}`) {
     setPending((was) => [...was.filter((item) => item.key !== key), { key, text, failed: false }]);
-    const { data } = await api
+    const { data, error } = await api
       .POST("/messages/{checkout_id}", { params: { path: { checkout_id: checkout.id } }, body: { text } })
-      .catch(() => ({ data: undefined }));
+      .catch(() => ({ data: undefined, error: NO_CONNECTION }));
     if (data) {
       setPending((was) => was.filter((item) => item.key !== key));
       onSent(data);
     } else {
-      setPending((was) => was.map((item) => (item.key === key ? { ...item, failed: true } : item)));
+      const why = errorMessage(error);
+      setPending((was) => was.map((item) => (item.key === key ? { ...item, failed: true, why } : item)));
+      if (error !== NO_CONNECTION) onRefused?.();
     }
   }
 
@@ -159,10 +164,12 @@ export function Conversation({
             </Bubble>
             {item.failed && (
               <p className="th-fail">
-                Not sent.{" "}
-                <button type="button" className="th-retry" onClick={() => send(item.text, item.key)}>
-                  Try again
-                </button>
+                Not sent. {item.why}{" "}
+                {writable && (
+                  <button type="button" className="th-retry" onClick={() => send(item.text, item.key)}>
+                    Try again
+                  </button>
+                )}
               </p>
             )}
           </div>

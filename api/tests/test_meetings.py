@@ -363,3 +363,34 @@ async def test_the_other_person_hears_when_a_time_is_picked_or_moved(client, dat
     ).status_code == 200
     printed = capsys.readouterr().out
     assert f"To user {sam_id}: Maya changed their free time" in printed and "Pick a time: " in printed
+
+
+async def test_control_characters_never_reach_the_calendar_file(client, database):
+    checkout_id, maya, sam = await accepted_pair(client, database)
+    url = f"/meetings/{checkout_id}/invite.ics"
+    await client.put(f"/meetings/{checkout_id}/times", json={"times": iso(slot(3))}, headers=maya)
+    await client.put(f"/meetings/{checkout_id}/confirm", json={"start": slot(3).isoformat()}, headers=sam)
+    saved = await client.put(
+        f"/meetings/{checkout_id}/details",
+        json={
+            "video_link": "https://meet.example.com/a\rbc\x00",
+            "place_note": "Room 2\rATTENDEE:x\x07\r\nUpstairs",
+        },
+        headers=sam,
+    )
+    assert saved.json()["video_link"] == "https://meet.example.com/abc"
+    assert saved.json()["place_note"] == "Room 2\nATTENDEE:x\nUpstairs"
+
+    def lines(text: str) -> list[str]:
+        unfolded = text.replace("\r\n ", "")
+        assert not any(c in unfolded.replace("\r\n", "") for c in ("\r", "\n", "\x00", "\x07"))
+        return unfolded.split("\r\n")
+
+    assert not any(line.startswith("ATTENDEE") for line in lines((await client.get(url, headers=maya)).text))
+
+    # Values saved before they were cleaned on the way in.
+    await database.meetings.update_one(
+        {"_id": checkout_id},
+        {"$set": {"video_link": "https://meet.example.com/x\rATTENDEE:y", "place_note": "a\rb\x07"}},
+    )
+    assert not any(line.startswith("ATTENDEE") for line in lines((await client.get(url, headers=maya)).text))

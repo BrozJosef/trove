@@ -324,3 +324,19 @@ async def test_the_old_slots_still_work(client, database):
     schema = (await client.get("/openapi.json")).json()["paths"]
     assert schema["/meetings/{checkout_id}/times"]["put"]["deprecated"] is True
     assert schema["/meetings/{checkout_id}/confirm"]["put"]["deprecated"] is True
+
+
+async def test_a_yes_with_free_time_too_far_off_changes_nothing(client, database):
+    _, maya = await member(client, database, "Maya")
+    _, sam = await member(client, database, "Sam")
+    checkout_id = (await check_out(client, sam, "book-of-maya")).json()["id"]
+    url = f"/checkouts/{checkout_id}/accept"
+
+    refused = await client.post(url, json={"stretches": [stretch(slot(30, 10), 1)]}, headers=maya)
+    assert (refused.status_code, refused.json()["detail"]) == (422, "Share times up to 3 weeks ahead.")
+    assert (await client.get("/checkouts", headers=sam)).json()["reading"][0]["status"] == "waiting"
+    assert await notes(client, sam, checkout_id) == []
+
+    # So she can fix the times and still say yes.
+    said = await client.post(url, json={"stretches": [stretch(slot(2, 10), 1)]}, headers=maya)
+    assert said.status_code == 200

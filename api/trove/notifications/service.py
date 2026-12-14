@@ -54,7 +54,7 @@ STUCK_AFTER = timedelta(minutes=10)
 # An email still failing after those tries goes to the outbox with its rendered message, and is tried again
 # after each of these waits in turn. After the last it is given up on, and logged.
 OUTBOX_WAITS = (timedelta(minutes=1), timedelta(minutes=10), timedelta(hours=1), timedelta(hours=6))
-# There is no scheduler: requests start a look at the outbox (`send_due_soon`), at most this often per process.
+# Requests start a look at the outbox (`send_due_soon`), at most this often per process.
 OUTBOX_LOOK_EVERY = timedelta(minutes=1)
 # A try taken by one process is not taken by another for this long, even if that process dies mid-send.
 OUTBOX_LEASE = timedelta(minutes=5)
@@ -309,7 +309,7 @@ _outbox_tasks: set[asyncio.Task] = set()
 
 def send_due_soon(database: AsyncDatabase) -> None:
     """Called on every request: at most once per OUTBOX_LOOK_EVERY, start a look at the outbox in the
-    background. Any traffic keeps the outbox moving without a scheduler."""
+    background. Traffic moves the outbox along sooner than the app's timer (main.py, JOBS) would."""
     global _last_outbox_look
     now = datetime.now(UTC)
     if _last_outbox_look is not None and now - _last_outbox_look < OUTBOX_LOOK_EVERY:
