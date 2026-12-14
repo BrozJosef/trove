@@ -207,6 +207,11 @@ class LoginResponse(BaseModel):
     expires_in: int
 
 
+class VerifyResponse(LoginResponse):
+    # The password chosen at sign-up was dropped (verification.check_code), so the member sets one now.
+    needs_password: bool
+
+
 class VerifyRequest(RequestBody):
     email: EmailStr
     code: Annotated[str, Field(pattern=r"^[0-9]{6}$")]

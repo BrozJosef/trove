@@ -34,6 +34,7 @@ from trove.auth.service import (
     create_session,
     delete_account,
     find_session_token,
+    forgive_attempt,
     get_current_user,
     limit_attempts,
     login_paused_until,
@@ -72,7 +73,8 @@ async def signup(
 ) -> UserResponse:
     """Create an account with any email address. A 6-digit code goes to that address, to enter at
     POST /auth/verify. Then sign in with POST /auth/login."""
-    await limit_attempts(request, database, "signup", limit=5, seconds=3600)
+    # A whole class can join from one campus address. Each inbox has its own cap on codes (verification.py).
+    await limit_attempts(request, database, "signup", limit=30, seconds=3600)
     now = datetime.now(UTC)
     password_hash = await run_in_threadpool(password_hasher.hash, data.password.get_secret_value())
     user = {
@@ -134,6 +136,7 @@ async def login(
             detail="Incorrect email or password.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    await forgive_attempt(request, database, "login", seconds=900)
     if not is_verified(user):
         raise HTTPException(status_code=403, detail="Please confirm your email first.")
     token = await create_session(database, user["_id"])
@@ -170,6 +173,7 @@ async def reset_password(
     user_id = await check_reset_code(database, data.email, data.code, datetime.now(UTC))
     if user_id is None:
         raise HTTPException(status_code=400, detail="That code isn\u2019t right, or it has expired.")
+    await forgive_attempt(request, database, "password-reset", seconds=900)
     password_hash = await run_in_threadpool(password_hasher.hash, data.new_password.get_secret_value())
     # The code came to the address, so it proves the address as a sign-up code would: an account still waiting
     # for its code is verified here, not sent a second one. The password is the inbox owner's new one, so

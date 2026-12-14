@@ -33,6 +33,17 @@ async def test_recently_added_leaves_partner_books_to_their_own_shelf(client, da
     assert recent != [] and all(book["author_name"] != "Ines Varga" for book in recent)
 
 
+async def test_a_partner_shelf_holds_more_books_than_a_shelf_page(client, database, tmp_path):
+    # Search reads partner books through these shelves: one left off could never be found.
+    await seed_people(database, tmp_path, VEALE)
+    seeded = await database.books.find_one({"_id": unclaimed.book_id_of("ines-varga")})
+    await database.books.insert_many(
+        [{**seeded, "_id": f"copy-{n}", "author_id": f"author-{n}"} for n in range(80)]
+    )
+    shelves = (await client.get("/books/partner-shelves")).json()["shelves"]
+    assert len(shelves[0]["books"]) == 81
+
+
 async def test_with_no_partner_books_there_is_no_shelf(client, database, tmp_path):
     await seed_people(database, tmp_path, OTHER)
     assert (await client.get("/books/partner-shelves")).json() == {"shelves": []}

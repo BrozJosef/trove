@@ -554,7 +554,7 @@
           "Verification"
         ],
         "summary": "Verify",
-        "description": "Confirm an email address with the 6-digit code we sent. Signs the member in, as POST /auth/login does.",
+        "description": "Confirm an email address with the 6-digit code we sent. Signs the member in, as POST /auth/login does.\n`needs_password` means the account has no password now: a reset code has been emailed, to set one with\nPOST /auth/password/reset.",
         "operationId": "verify_auth_verify_post",
         "requestBody": {
           "content": {
@@ -572,7 +572,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoginResponse"
+                  "$ref": "#/components/schemas/VerifyResponse"
                 }
               }
             }
@@ -3577,7 +3577,7 @@
           "Discovery"
         ],
         "summary": "Search Examples",
-        "description": "The search prompt's examples, in order: each at most 24 characters and finding a book this member can\nopen. One shows every 5 seconds.",
+        "description": "The search prompt's examples, in order: each at most 24 characters and finding a book this reader can\nopen. One shows every 5 seconds. Open to visitors, like the word match.",
         "operationId": "search_examples_discovery_examples_get",
         "responses": {
           "200": {
@@ -8429,6 +8429,35 @@
           "code"
         ],
         "title": "VerifyRequest"
+      },
+      "VerifyResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "const": "bearer",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In"
+          },
+          "needs_password": {
+            "type": "boolean",
+            "title": "Needs Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "expires_in",
+          "needs_password"
+        ],
+        "title": "VerifyResponse"
       },
       "WordsEvent": {
         "properties": {

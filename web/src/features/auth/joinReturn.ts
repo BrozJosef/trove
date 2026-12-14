@@ -90,6 +90,16 @@ export function forgetJoin(): void {
   write(JOIN_DRAFT_KEY, null);
 }
 
+/** Where a newly confirmed member goes, ending the join: the checkout or search they joined for, else the interview.
+ *  `joining` false (a plain sign-in that still had to confirm) ignores any kept return. */
+export function finishJoin(joining: boolean): Landing {
+  const next = joining ? takeJoinReturn() : null;
+  forgetJoin();
+  if (next) return next;
+  markFinishLater(true);
+  return { to: "/interview" };
+}
+
 // What's typed into a join form, kept in this tab while the visitor reads the Terms of Use or the Privacy Policy and
 // comes back (board LegalLinks, approved by Josef 2026-12-08). Never the password.
 const JOIN_DRAFT_KEY = "trove_join_draft";

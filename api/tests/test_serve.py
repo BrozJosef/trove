@@ -1,9 +1,16 @@
 """The one-service setup used for hosting: the API under /api, the built website everywhere else."""
 
+import re
+from html import unescape
+from urllib.parse import urljoin
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from trove.serve import build_site
+from trove.core.database import get_database
+from trove.main import app as api
+from trove.notifications.links import unsubscribe_token
+from trove.serve import build_site, site
 
 
 @pytest.fixture
@@ -72,3 +79,19 @@ async def test_status_is_cacheable_where_it_is_served_in_production():
         response = await http.get("/api/status")
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "public, max-age=5"
+
+
+async def test_the_unsubscribe_button_posts_back_under_api(database):
+    """The hosted site mounts the API under /api, so the form on the page must stay there."""
+    await database.users.insert_one({"_id": "u1", "email": "u1@example.com"})
+    api.dependency_overrides[get_database] = lambda: database
+    try:
+        async with AsyncClient(transport=ASGITransport(app=site), base_url="http://test") as http:
+            address = f"/api/notifications/unsubscribe?token={unsubscribe_token('u1')}"
+            shown = await http.get(address)
+            action = unescape(re.search(r"action='([^']*)'", shown.text).group(1))
+            done = await http.post(urljoin(f"http://test{address}", action))
+    finally:
+        api.dependency_overrides.pop(get_database, None)
+    assert done.status_code == 200
+    assert (await database.users.find_one({"_id": "u1"}))["email_notifications"] is False

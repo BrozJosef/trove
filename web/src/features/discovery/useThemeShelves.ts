@@ -8,19 +8,21 @@ export type ThemeShelf = components["schemas"]["ThemeShelf"];
 let remembered: ThemeShelf[] | null = null;
 
 /** The library's theme shelves that hold books (taxonomy.yaml; Josef, 2026-12-09), in their order, each a title and
- *  its books. A failed read shows none: Recently added still holds every book. */
-export function useThemeShelves(): ThemeShelf[] {
-  const [shelves, setShelves] = useState<ThemeShelf[]>(() => remembered ?? []);
+ *  its books. A failed read shows none: Recently added still holds every book. null until the first answer. */
+export function useThemeShelves(): ThemeShelf[] | null {
+  const [shelves, setShelves] = useState<ThemeShelf[] | null>(() => remembered);
   useEffect(() => {
     let live = true;
     api
       .GET("/discovery/shelves")
       .then(({ data }) => {
-        if (!live || !data?.shelves) return;
-        remembered = data.shelves;
-        setShelves(data.shelves);
+        if (!live) return;
+        if (data?.shelves) remembered = data.shelves;
+        setShelves(data?.shelves ?? remembered ?? []);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (live) setShelves(remembered ?? []);
+      });
     return () => {
       live = false;
     };

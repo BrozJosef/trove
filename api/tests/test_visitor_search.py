@@ -10,6 +10,7 @@ from tests.test_discovery import sign_in
 from tests.test_librarian_search import answer, events
 from trove.books.samples import sample_documents
 from trove.core.config import get_settings
+from trove.discovery import ask as librarian
 from trove.discovery import search, visitors
 
 
@@ -79,20 +80,66 @@ async def test_a_cached_answer_is_free_even_past_the_limit(client, database, she
     assert len(fake_claude.requests) == 3
 
 
-async def test_a_failed_call_and_a_refine_rerun_do_not_spend_the_browsers_searches(
-    client, database, shelf, fake_claude
-):
+QUESTION = "What would help most?"
+
+
+@pytest.fixture
+def asks_back(monkeypatch):
+    """A Librarian that answers every search and ends it with one refine question."""
+
+    async def stream(*args, **kwargs):
+        yield {"type": "refine", "question": QUESTION, "kind": "choose", "need_token": "", "options": []}
+        yield {"type": "done", "decision": "answer", "failed": False}
+
+    monkeypatch.setattr(librarian, "cached_librarian", stream)
+
+
+async def browser_count(database) -> int:
+    return (await database.visitor_searches.find_one({"_id": {"$regex": "^browser:"}}))["count"]
+
+
+async def test_a_failed_call_does_not_spend_the_browsers_searches(client, database, shelf, fake_claude):
     fake_claude.responses.append(text_message("not a reply"))
     assert events(await ask(client, NEEDS[0]))[-1]["failed"]
-    answers(fake_claude, shelf, 4)
-    reply = {"question": "What would help most?", "reply": "Telling my parents"}
-    assert (await ask(client, NEEDS[1], **reply)).status_code == 200
-    for need in NEEDS[2:5]:
+    answers(fake_claude, shelf, 3)
+    for need in NEEDS[1:4]:
         assert (await ask(client, need)).status_code == 200
-    browser = await database.visitor_searches.find_one({"_id": {"$regex": "^browser:"}})
-    assert browser["count"] == 3
+    assert await browser_count(database) == 3
+
+
+async def test_answering_the_question_asked_is_one_free_rerun(
+    client, database, shelf, fake_claude, asks_back
+):
+    for need in NEEDS[:3]:
+        assert (await ask(client, need)).status_code == 200
+    # Free even with the day's searches spent, however the need is punctuated.
+    reply = {"question": QUESTION, "reply": "Telling my parents"}
+    assert (await ask(client, NEEDS[2].upper() + "?", **reply)).status_code == 200
+    assert await browser_count(database) == 3
     # The bill's guards count the rerun too: every fresh call that finished.
     assert (await database.visitor_searches.find_one({"_id": "site"}))["count"] == 4
+    # Only once: another reply to the same question is a search like any other.
+    again = await ask(client, NEEDS[2], question=QUESTION, reply="Money")
+    assert again.status_code == 429
+
+
+@pytest.mark.parametrize(
+    ("need", "question"),
+    [(NEEDS[3], QUESTION), (NEEDS[0], "A question nobody asked?")],
+)
+async def test_a_question_never_asked_is_a_search_like_any_other(
+    client, database, shelf, fake_claude, asks_back, need, question
+):
+    for asked in NEEDS[:3]:
+        assert (await ask(client, asked)).status_code == 200
+    refused = await ask(client, need, question=question, reply="Telling my parents")
+    assert refused.status_code == 429
+
+
+async def test_an_invented_question_is_counted_against_the_browser(client, database, shelf, fake_claude):
+    answers(fake_claude, shelf, 1)
+    assert (await ask(client, NEEDS[0], question=QUESTION, reply="Money")).status_code == 200
+    assert await browser_count(database) == 1
 
 
 async def test_a_new_browser_on_the_same_address_stops_at_the_address_guard(

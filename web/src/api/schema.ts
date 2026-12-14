@@ -252,6 +252,8 @@ export interface paths {
         /**
          * Verify
          * @description Confirm an email address with the 6-digit code we sent. Signs the member in, as POST /auth/login does.
+         *     `needs_password` means the account has no password now: a reset code has been emailed, to set one with
+         *     POST /auth/password/reset.
          */
         post: operations["verify_auth_verify_post"];
         delete?: never;
@@ -1590,8 +1592,8 @@ export interface paths {
         };
         /**
          * Search Examples
-         * @description The search prompt's examples, in order: each at most 24 characters and finding a book this member can
-         *     open. One shows every 5 seconds.
+         * @description The search prompt's examples, in order: each at most 24 characters and finding a book this reader can
+         *     open. One shows every 5 seconds. Open to visitors, like the word match.
          */
         get: operations["search_examples_discovery_examples_get"];
         put?: never;
@@ -3340,6 +3342,21 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** VerifyResponse */
+        VerifyResponse: {
+            /** Access Token */
+            access_token: string;
+            /**
+             * Token Type
+             * @default bearer
+             * @constant
+             */
+            token_type: "bearer";
+            /** Expires In */
+            expires_in: number;
+            /** Needs Password */
+            needs_password: boolean;
+        };
         /** WordsEvent */
         WordsEvent: {
             /**
@@ -3830,7 +3847,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LoginResponse"];
+                    "application/json": components["schemas"]["VerifyResponse"];
                 };
             };
             /** @description Validation Error */

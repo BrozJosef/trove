@@ -38,7 +38,14 @@ from trove.checkouts.service import CardNotWritten, CheckoutRefused
 from trove.core.database import get_database
 from trove.core.errors import CodedError
 from trove.interview.service import ask_after_reading
-from trove.meetings.service import calendar_stale, get_meeting, open_meeting, send_reminders
+from trove.meetings.service import (
+    MeetingRefused,
+    calendar_stale,
+    check_free_time,
+    get_meeting,
+    open_meeting,
+    send_reminders,
+)
 from trove.meetings.service import share_free_time as share_author_free_time
 from trove.messaging.service import (
     checkouts_with_new_messages,
@@ -597,16 +604,20 @@ async def accept(
     """Say yes to a checkout of your book, with the free time you painted ("Say yes and send these"). Your free
     time is yours, so it's the same in all your checkouts. Both of you now see each other's contact details,
     and the conversation says you said yes."""
+    now = datetime.now(UTC)
+    stretches = [(s.start, s.end) for s in data.stretches] if data else []
     try:
+        # Before the yes: a refusal afterwards would leave it said, with no emails and no line about it.
+        check_free_time(stretches, now)
         checkout = await service.accept(database, checkout_id, user["_id"])
     except CheckoutRefused as error:
         raise refused(error) from None
+    except MeetingRefused as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail) from None
     await open_meeting(database, checkout)
     off: dict[str, datetime] = {}
-    if data and data.stretches:
-        _, off, _ = await share_author_free_time(
-            database, checkout, user["_id"], [(s.start, s.end) for s in data.stretches], datetime.now(UTC)
-        )
+    if stretches:
+        _, off, _ = await share_author_free_time(database, checkout, user["_id"], stretches, now)
     await post_said_yes(database, checkout, user["_id"])
     names = await full_names_of(database, [checkout["reader_id"], checkout["author_id"]])
     # Her free time is hers in all her checkouts, so a yes can put off a time picked in another one: that

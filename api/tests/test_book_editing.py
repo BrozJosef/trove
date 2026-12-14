@@ -1,5 +1,6 @@
 """Members editing their own book, taking it off the shelf, and what goes when an account is deleted."""
 
+import asyncio
 import json
 from datetime import UTC, datetime
 
@@ -139,12 +140,44 @@ async def test_undoing_an_edit_doesnt_put_the_members_words_off_limits(client, d
     assert not saved.get("declined_changes")
 
 
-async def test_undo_takes_back_only_the_last_change(client, author):
+async def test_undo_takes_back_a_whole_burst_of_edits(client, author):
+    await edit(client, author, title="First t")
     await edit(client, author, title="First try")
+    await edit_chapter(client, author, "c0", title="My own chapter")
+    undone = (await client.post("/interview/book/undo", headers=author["headers"])).json()
+    assert undone["title"] == "The Book"
+    assert undone["chapters"][0]["title"] == CHAPTERS[0]["title"]
+    assert (await client.post("/interview/book/undo", headers=author["headers"])).status_code == 409
+
+
+async def test_undo_takes_back_only_the_edits_since_a_pause(client, database, author):
+    await edit(client, author, title="First try")
+    await database.books.update_one(
+        {"author_id": author["id"]},
+        {"$set": {"previous_version.applied_at": datetime.now(UTC) - books.UNDO_BURST}},
+    )
     await edit(client, author, title="Second try")
     undone = (await client.post("/interview/book/undo", headers=author["headers"])).json()
     assert undone["title"] == "First try"
-    assert (await client.post("/interview/book/undo", headers=author["headers"])).status_code == 409
+
+
+async def test_saves_to_different_fields_at_once_all_land(client, author):
+    responses = await asyncio.gather(
+        edit(client, author, title="New title"),
+        edit(client, author, blurb="New blurb."),
+        edit_chapter(client, author, "c0", title="New chapter title"),
+        edit_chapter(client, author, "c1", text="New chapter text."),
+    )
+    assert [response.status_code for response in responses] == [200] * 4
+    book = await my_book(client, author)
+    assert (book["title"], book["blurb"]) == ("New title", "New blurb.")
+    assert book["chapters"][0]["title"] == "New chapter title"
+    assert book["chapters"][1]["text"] == "New chapter text."
+
+
+async def test_topics_are_kept_once_however_theyre_capitalised(client, author):
+    response = await edit(client, author, ask_me_about=["Pinball", "PINBALL ", "Solenoids"])
+    assert response.json()["ask_me_about"] == ["Pinball", "Solenoids"]
 
 
 @pytest.mark.parametrize(
@@ -214,6 +247,36 @@ async def test_ordinary_numbers_and_dots_are_fine(client, author):
         "From 2019 to 2021 I cut waits from 25 minutes to under 10. It was 3.5 times faster, e.g. on Fridays."
     )
     assert (await edit(client, author, blurb=text)).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Class years 2019 2020 2021.",
+        "Conferences in 2015 - 2020 - 2023.",
+        "Cohorts (2018), (2019), (2020) all passed.",
+        "I was there 2019-2020 2021-2022.",
+    ],
+)
+async def test_lists_of_years_arent_phone_numbers(text):
+    books.check_text(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "216-555-2019",
+        "216 555 1999 2001",
+        "2165550134",
+        "+1 (216) 555-0134",
+        "+44 20 7946 0958",
+        "07700 900123",
+        "Since 2019 2020, call 216 555 0134.",
+    ],
+)
+async def test_phone_numbers_are_still_caught(text):
+    with pytest.raises(books.EditRefused):
+        books.check_text(text)
 
 
 async def test_no_edits_while_proposed_changes_wait(client, author, fake_claude):

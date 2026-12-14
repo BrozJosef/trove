@@ -14,10 +14,12 @@ import {
   QuietButton,
 } from "./AuthLayout";
 import { NeedsVerification, useAuth } from "./AuthProvider";
+import { finishJoin } from "./joinReturn";
 
 // "Forgot your password?" (approved by Josef 2026-11-24), in the sign-in page's two halves: the email, then the
 // emailed code in six boxes with a new password, then signed in. Asking says the same thing whether or not the
-// account exists. The email's link opens this page with the address filled in, straight at the code.
+// account exists. The email's link opens this page with the address filled in, straight at the code. Confirming an
+// account that was left with no password lands here too (`choose`), its code already sent.
 
 type Step = "ask" | "code";
 
@@ -29,7 +31,9 @@ export function ResetPasswordPage() {
   const linked = params.get("email");
   const location = useLocation();
   // From the sign-in page, whatever was typed there comes along (in the navigation, not the address).
-  const typed = (location.state as { email?: string } | null)?.email;
+  const arrival = location.state as { email?: string; choose?: boolean; joining?: boolean } | null;
+  const typed = arrival?.email;
+  const choose = Boolean(arrival?.choose);
   // The email's link carries its code after the # (Josef, 2026-12-08), which never reaches a server's logs. It
   // fills the boxes and then leaves the address bar.
   const [linkedCode] = useState(() => /(?:^#|&)code=(\d{6})(?:&|$)/.exec(location.hash)?.[1] ?? null);
@@ -102,7 +106,8 @@ export function ResetPasswordPage() {
       // Every session was signed out, this one too: sign in again with the new password.
       try {
         await signIn(email.trim(), password);
-        navigate("/");
+        const next = choose ? finishJoin(Boolean(arrival?.joining)) : { to: "/", state: undefined };
+        navigate(next.to, { state: next.state });
       } catch (caught) {
         if (caught instanceof NeedsVerification)
           navigate(`/verify?email=${encodeURIComponent(email.trim())}`, { state: { sendCode: true } });
@@ -114,8 +119,9 @@ export function ResetPasswordPage() {
   }
 
   const layout = {
-    title: "Reset your password.",
-    across: { to: "/sign-in", label: "Sign in", off: busy },
+    title: choose ? "Choose a password." : "Reset your password.",
+    // Choosing one, the member is already signed in: no way across.
+    across: choose ? null : { to: "/sign-in", label: "Sign in", off: busy },
   };
 
   if (step === "ask") {
@@ -143,21 +149,23 @@ export function ResetPasswordPage() {
   return (
     <AuthLayout {...layout}>
       <p className="auth-sub">
-        {fromLink ? (
-          <>
-            Enter the 6-digit code we emailed to <Address email={email} />.
-          </>
-        ) : (
-          <>
-            If <Address email={email} /> has a Trove account, we sent it a 6-digit code.
-          </>
-        )}{" "}
-        It works for 15 minutes.
+        <span className="auth-hug">
+          {fromLink ? (
+            <>
+              Enter the 6-digit code we emailed to <Address email={email} />.
+            </>
+          ) : (
+            <>
+              If <Address email={email} /> has a Trove account, we sent it a 6-digit code.
+            </>
+          )}{" "}
+          It works for 15 minutes.
+        </span>
       </p>
       <form className="auth-form" onSubmit={reset}>
         <CodeField value={code} onChange={typeCode} focusOnShow />
         <PasswordField
-          label="New password"
+          label={choose ? "Password" : "New password"}
           value={password}
           onChange={setPassword}
           autoComplete="new-password"
@@ -170,7 +178,7 @@ export function ResetPasswordPage() {
           </AuthMessage>
         )}
         <div className="auth-go">
-          <AuthSubmit busy={busy}>Reset password</AuthSubmit>
+          <AuthSubmit busy={busy}>{choose ? "Set password" : "Reset password"}</AuthSubmit>
           <QuietButton
             off={busy}
             onClick={async () => {
@@ -182,21 +190,25 @@ export function ResetPasswordPage() {
           </QuietButton>
         </div>
       </form>
-      <p className="auth-foot">
-        Wrong address?{" "}
-        <button
-          type="button"
-          className="auth-textlink"
-          onClick={() => {
-            setCode("");
-            setError(null);
-            setResent(false);
-            setStep("ask");
-          }}
-        >
-          Start over
-        </button>
-      </p>
+      {!choose && (
+        <p className="auth-foot">
+          <span className="auth-hug">
+            Wrong address?{" "}
+            <button
+              type="button"
+              className="auth-textlink"
+              onClick={() => {
+                setCode("");
+                setError(null);
+                setResent(false);
+                setStep("ask");
+              }}
+            >
+              Start over
+            </button>
+          </span>
+        </p>
+      )}
     </AuthLayout>
   );
 }

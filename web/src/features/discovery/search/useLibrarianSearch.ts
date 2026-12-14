@@ -36,6 +36,8 @@ const MIN_NEED = 3;
 /** The longest need the API takes (`LibrarianRequest.need`, and `/discovery/words`'s `q`): the field stops there, and
  * a longer one pasted in is cut to it rather than refused. */
 export const MAX_NEED = 300;
+/** The most threads the API takes (`LibrarianRequest.threads`, and `/discovery/words`'s `thread`). */
+export const MAX_THREADS = 4;
 /** Past the hour's Librarian calls with no Retry-After: rest this long before asking again. */
 const REST_MS = 60_000;
 
@@ -129,7 +131,9 @@ export async function fetchWords(
     params: { query: { q: need.slice(0, MAX_NEED), thread: threads } },
     signal,
   });
-  return data ?? { book_ids: [], threads: [] };
+  // Thrown, not an empty match: an empty one would be cached as "no results" for the rest of the session.
+  if (!data) throw new Error("The word match failed.");
+  return data;
 }
 
 /** The word match's cache key: what's typed, folded, and the chosen threads. */
@@ -393,7 +397,8 @@ export function useLibrarianSearch({
   /** A thread under the field: it joins the field as a token and narrows the books. */
   const addThread = useCallback(
     (thread: Thread) => {
-      if (tokens.some((token) => token.kind === "thread" && token.id === thread.id)) return;
+      const chosen = threadIds(tokens);
+      if (chosen.includes(thread.id) || chosen.length >= MAX_THREADS) return;
       const next: Token[] = [...tokens, { kind: "thread", id: thread.id, label: thread.label }];
       setTokens(next);
       changed(text, next);

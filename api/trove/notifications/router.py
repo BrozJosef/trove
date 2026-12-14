@@ -40,7 +40,8 @@ async def unsubscribe_page(token: str = Query(max_length=200)) -> HTMLResponse:
     checked_user_id(token)
     return page(
         "<h2>Stop Trove emails?</h2>"
-        f"<form method='post' action='/notifications/unsubscribe?token={escape(quote(token))}'>"
+        # A bare query posts back to this page's own address: it is under /api where hosted (serve.py).
+        f"<form method='post' action='?token={escape(quote(token))}'>"
         "<button type='submit'>Unsubscribe</button></form>"
     )
 

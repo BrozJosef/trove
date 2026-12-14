@@ -196,3 +196,15 @@ async def test_an_email_with_sharp_s_keeps_its_own_mailbox(client, database, sen
     assert response.status_code == 201
     assert sent_codes[-1][0] == "straße@example.com"
     assert await database.users.find_one({"email": "straße@example.com"}) is not None
+
+
+async def test_only_wrong_codes_count_toward_the_check_limit(client, sent_codes):
+    for n in range(12):
+        email = f"s{n}@case.edu"
+        await client.post("/auth/signup", json={**STUDENT, "email": email})
+        response = await client.post("/auth/verify", json={"email": email, "code": sent_codes[-1][1]})
+        assert response.status_code == 200, n
+    wrong = {"email": "nobody@case.edu", "code": "000000"}
+    for _ in range(10):
+        assert (await client.post("/auth/verify", json=wrong)).status_code == 400
+    assert (await client.post("/auth/verify", json=wrong)).status_code == 429

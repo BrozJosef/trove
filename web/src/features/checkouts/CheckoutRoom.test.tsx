@@ -326,6 +326,22 @@ describe("the reader's checkout", () => {
     expect(screen.getByText("One more thing").closest("[data-failed]")).toBeTruthy();
   });
 
+  it("says why a message didn't send, and drops the box once the conversation has closed", async () => {
+    setUp({ reading: [reading()] }, thread([message()]));
+    const why = "This conversation is closed. You can still read it.";
+    api.routes.POST["/messages/{checkout_id}"] = () => {
+      api.routes.GET["/messages/{checkout_id}"] = { data: thread([message()], { can_write: false }) };
+      return { status: 409, error: { detail: why } };
+    };
+    open();
+    const box = await screen.findByRole("textbox", { name: "Write to Ingrid" });
+    fireEvent.change(box, { target: { value: "One more thing" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Write to Ingrid" })).toBeNull());
+    expect(screen.getByText(`Not sent. ${why}`)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("counts characters only near the limit", async () => {
     setUp({ reading: [reading()] }, thread([message()]));
     open();

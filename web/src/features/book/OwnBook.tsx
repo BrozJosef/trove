@@ -13,6 +13,7 @@ import {
 import { COUNT_BLURB_FROM, MAX_BLURB, MAX_BOOK_TITLE, MAX_CHAPTER_TITLE } from "../interview/InterviewPage";
 import type { BookEdit, ChapterEdit, DraftBook } from "../interview/interviewClient";
 import { AutoField, OpenBook, type OpeningFrom } from "../interview/RevealParts";
+import { type BookSaves, useBookSaves } from "./useBookSaves";
 import "./OwnBook.css";
 
 // My book (board MyBookEdit, approved by Josef 2026-12-09; docs/design/system.md, "Build handoff: the book, reading and
@@ -135,6 +136,7 @@ export function OwnBook({
   onRemove,
   onDesign,
   opening,
+  saves: given,
 }: {
   book: DraftBook;
   art: BookArt | null;
@@ -149,6 +151,8 @@ export function OwnBook({
   onDesign: () => void;
   /** Before it's shelved, arriving from the reveal: the spread opens from the closed cover (OpenBook). */
   opening?: { title: string; author: string; art?: BookArt; from?: OpeningFrom | null } | null;
+  /** Kept by the page when it needs to know what's unsaved (Put it on the shelf). */
+  saves?: BookSaves;
 }) {
   const narrow = useNarrow();
   const [chosenPage, setPage] = useState<Page>(() => ({ kind: narrow ? "author" : "contents" }));
@@ -156,18 +160,13 @@ export function OwnBook({
   const page: Page = !narrow && chosenPage.kind === "author" ? { kind: "contents" } : chosenPage;
   const tabRow = useRef<HTMLElement>(null);
   const [confirming, setConfirming] = useState(false);
-  const pending = useRef(new Set<Promise<void>>());
-  const [lost, setLost] = useState<string | null>(null);
-  // Which of the open chapter's fields can't save: while one can't, its message takes Remove this chapter's place.
-  const [failing, setFailing] = useState<Record<string, boolean>>({});
-  const track = (save: Promise<void>) => {
-    pending.current.add(save);
-    save
-      .then(() => setLost(null))
-      .catch((reason) => setLost(reason instanceof Error ? reason.message : "That didn’t save. Try again."))
-      .finally(() => pending.current.delete(save));
-  };
-  const settled = () => Promise.allSettled([...pending.current]);
+  const own = useBookSaves();
+  const { track, report, settled, lost, failed } = given ?? own;
+  /** A field's two lines to the book: its saves, and whether it can't save. */
+  const tracked = (key: string) => ({
+    track: (save: Promise<void>) => track(key, save),
+    onProblem: (problem: string | null, retry: () => void) => report(key, problem ? retry : null),
+  });
   // Moving to another page puts the keyboard on its heading, rather than on a button that's gone.
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
@@ -196,7 +195,6 @@ export function OwnBook({
   const go = (next: Page) => {
     moved.current = true;
     setConfirming(false);
-    setFailing({});
     setPage(next);
   };
   const current = (next: Page) =>
@@ -260,7 +258,7 @@ export function OwnBook({
         <>
           <AutoField
             label="Summary"
-            track={track}
+            {...tracked("summary")}
             grow
             className="mb-f-summary"
             max={MAX_BLURB}
@@ -268,7 +266,11 @@ export function OwnBook({
             value={book.blurb ?? ""}
             onSave={(blurb) => onEditBook({ blurb })}
           />
-          <TopicsEditor topics={topics} track={track} onSave={(askMeAbout) => onEditBook({ askMeAbout })} />
+          <TopicsEditor
+            topics={topics}
+            track={(save) => track("topics", save)}
+            onSave={(askMeAbout) => onEditBook({ askMeAbout })}
+          />
         </>
       ) : undefined}
     </AuthorPlate>
@@ -282,7 +284,7 @@ export function OwnBook({
         </h2>
         <AutoField
           label="Title"
-          track={track}
+          {...tracked("title")}
           grow
           className="mb-f-title"
           max={MAX_BOOK_TITLE}
@@ -317,7 +319,6 @@ export function OwnBook({
     </>
   );
 
-  const failed = Object.values(failing).some(Boolean);
   const removal = chapter && editing && canRemove && !failed && (
     <div className="mb-remove">
       {confirming ? (
@@ -360,23 +361,21 @@ export function OwnBook({
           <AutoField
             key={`t-${chapter.id}`}
             label={`Chapter ${at + 1} title`}
-            track={track}
+            {...tracked(`title:${chapter.id}`)}
             grow
             className="mb-f-chtitle"
             max={MAX_CHAPTER_TITLE}
             value={chapter.title}
             onSave={(title) => onEditChapter(chapter.id, { title })}
-            onProblem={(problem) => setFailing((was) => ({ ...was, title: Boolean(problem) }))}
           />
           <AutoField
             key={`s-${chapter.id}`}
             label={`Chapter ${at + 1} text`}
-            track={track}
+            {...tracked(`text:${chapter.id}`)}
             grow
             className="mb-f-text"
             value={chapter.text}
             onSave={(text) => onEditChapter(chapter.id, { text })}
-            onProblem={(problem) => setFailing((was) => ({ ...was, text: Boolean(problem) }))}
           />
           {removal}
         </>

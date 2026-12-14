@@ -18,6 +18,9 @@ RECONNECT_SECONDS = 5
 
 # Each feature that owns collections exposes one of these; main.py lists them.
 IndexSetup = Callable[[AsyncDatabase], Awaitable[None]]
+# Work that must happen whether or not anyone is using the site, such as reminder emails; main.py lists them.
+Job = Callable[[AsyncDatabase], Awaitable[object]]
+JOB_SECONDS = 600
 
 
 def connect(uri: str) -> AsyncMongoClient:
@@ -34,7 +37,26 @@ async def setup_indexes(database: AsyncDatabase, index_setups: list[IndexSetup])
         await setup(database)
 
 
-def make_lifespan(index_setups: list[IndexSetup]):
+async def run_jobs(app: FastAPI, jobs: list[Job], stop: asyncio.Event) -> None:
+    """Run each job every JOB_SECONDS while the app is up, starting once the database is ready. A job must be
+    safe to run in two processes at once, since two instances would each run their own."""
+    while not stop.is_set():
+        pause = RECONNECT_SECONDS
+        if app.state.database_ready:
+            pause = JOB_SECONDS
+            for job in jobs:
+                try:
+                    await job(app.state.database)
+                except PyMongoError:
+                    # Connection errors can contain private connection details; never log them.
+                    logger.warning("Background job %s could not reach MongoDB.", job.__name__)
+                except Exception:  # One failed run never stops the later ones.
+                    logger.exception("Background job %s failed", job.__name__)
+        with suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=pause)
+
+
+def make_lifespan(index_setups: list[IndexSetup], jobs: list[Job] | None = None):
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.database = None
@@ -55,14 +77,17 @@ def make_lifespan(index_setups: list[IndexSetup]):
         app.state.database = client[settings.mongodb_database]
         stop = asyncio.Event()
         # Connecting happens in the background so a temporary outage never stops FastAPI starting.
-        task = asyncio.create_task(_initialize(app, index_setups, stop), name="mongodb-initializer")
+        tasks = [asyncio.create_task(_initialize(app, index_setups, stop), name="mongodb-initializer")]
+        if jobs and settings.background_jobs:
+            tasks.append(asyncio.create_task(run_jobs(app, jobs, stop), name="background-jobs"))
         try:
             yield
         finally:
             stop.set()
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
+            for task in tasks:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
             await client.close()
 
     return lifespan

@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
@@ -30,8 +32,16 @@ def _as_slot(value: datetime) -> datetime:
 Slot = Annotated[datetime, Field(strict=False), AfterValidator(_as_slot)]
 
 
+def clean_text(value: str) -> str:
+    """Line breaks as "\n", and no other control characters. A bare carriage return would start a new line in
+    the other person's calendar file."""
+    value = re.sub(r"\r\n?", "\n", value)
+    return "".join(c for c in value if c in "\n\t" or unicodedata.category(c) != "Cc")
+
+
 def _link(value: str | None) -> str | None:
-    value = (value or "").strip()
+    # A link is one line, so a pasted one that wrapped is joined up again.
+    value = clean_text(value or "").replace("\n", "").replace("\t", "").strip()
     if not value:
         return None
     if " " in value or not value.lower().startswith("https://") or len(value) < 12:
@@ -94,7 +104,7 @@ class DetailsUpdate(RequestBody):
     @field_validator("place_note")
     @classmethod
     def blank_is_none(cls, value: str | None) -> str | None:
-        return (value or "").strip() or None
+        return clean_text(value or "").strip() or None
 
 
 class MeetingView(BaseModel):

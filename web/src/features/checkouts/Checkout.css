@@ -481,8 +481,10 @@
 }
 .th-fail {
   align-self: flex-end;
+  max-width: 80%;
   margin: -4px 0 0;
-  font: 600 14px / 1 var(--font-sans);
+  font: 600 14px / 1.35 var(--font-sans);
+  text-align: right;
 }
 .th-retry {
   padding: 0;

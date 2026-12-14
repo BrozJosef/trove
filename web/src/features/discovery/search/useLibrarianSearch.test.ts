@@ -1,12 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../../../api/client";
 import type { StreamEvent } from "../../../api/stream";
 import { StreamError } from "../../../api/stream";
 import {
   ASK_AFTER_MS,
   FILLER_ASK_MS,
+  fetchWords,
   LOOKING_AFTER_MS,
   MAX_NEED,
+  MAX_THREADS,
   useLibrarianSearch,
 } from "./useLibrarianSearch";
 
@@ -696,5 +699,38 @@ describe("useLibrarianSearch", () => {
       expect(result.current.picks.map((p) => p.book_id)).toEqual(["new"]);
       expect(result.current.phase).toBe("answer");
     });
+  });
+});
+
+describe("threads and failed word matches", () => {
+  it("takes no more threads than the API accepts", async () => {
+    const words = vi.fn(none);
+    const { ask } = librarian([]);
+    const { result } = renderHook(() => useLibrarianSearch({ ask, words }));
+    for (let n = 1; n <= MAX_THREADS + 1; n++)
+      act(() => result.current.addThread({ id: `moment:${n}`, label: `${n}` }));
+    await settle();
+    expect(result.current.tokens).toHaveLength(MAX_THREADS);
+  });
+
+  it("asks again after a failed word match instead of keeping it as no results", async () => {
+    const words = vi
+      .fn(async () => ({ book_ids: ["b1"], threads: [] }))
+      .mockRejectedValueOnce(new Error("busy"));
+    const { ask } = librarian([]);
+    const { result } = renderHook(() => useLibrarianSearch({ ask, words }));
+    act(() => result.current.setText("night "));
+    await settle();
+    act(() => result.current.setText("night"));
+    act(() => result.current.setText("night "));
+    await settle();
+    expect(result.current.matched).toEqual(["b1"]);
+  });
+});
+
+describe("fetchWords", () => {
+  it("throws on an error answer", async () => {
+    vi.spyOn(api, "GET").mockResolvedValueOnce({ data: undefined, error: {} } as never);
+    await expect(fetchWords("night", [])).rejects.toThrow();
   });
 });
