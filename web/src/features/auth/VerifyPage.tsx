@@ -109,14 +109,16 @@ export function VerifyPage() {
       across={{ to: "/sign-in", label: "Sign in", off: busy }}
     >
       <p className="auth-sub">
-        {knownEmail ? (
-          <>
-            We sent a 6-digit code to <Address email={knownEmail} />.
-          </>
-        ) : (
-          "Enter the 6-digit code we emailed you."
-        )}{" "}
-        It works for 15 minutes.
+        <span className="auth-hug">
+          {knownEmail ? (
+            <>
+              We sent a 6-digit code to <Address email={knownEmail} />.
+            </>
+          ) : (
+            "Enter the 6-digit code we emailed you."
+          )}{" "}
+          It works for 15 minutes.
+        </span>
       </p>
       <form onSubmit={submit} className="auth-form">
         {!knownEmail && (
@@ -138,7 +140,9 @@ export function VerifyPage() {
         </div>
       </form>
       <p className="auth-foot">
-        Wrong address? <Link to="/sign-up">Start over</Link>
+        <span className="auth-hug">
+          Wrong address? <Link to="/sign-up">Start over</Link>
+        </span>
       </p>
     </AuthLayout>
   );

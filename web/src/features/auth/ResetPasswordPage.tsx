@@ -143,16 +143,18 @@ export function ResetPasswordPage() {
   return (
     <AuthLayout {...layout}>
       <p className="auth-sub">
-        {fromLink ? (
-          <>
-            Enter the 6-digit code we emailed to <Address email={email} />.
-          </>
-        ) : (
-          <>
-            If <Address email={email} /> has a Trove account, we sent it a 6-digit code.
-          </>
-        )}{" "}
-        It works for 15 minutes.
+        <span className="auth-hug">
+          {fromLink ? (
+            <>
+              Enter the 6-digit code we emailed to <Address email={email} />.
+            </>
+          ) : (
+            <>
+              If <Address email={email} /> has a Trove account, we sent it a 6-digit code.
+            </>
+          )}{" "}
+          It works for 15 minutes.
+        </span>
       </p>
       <form className="auth-form" onSubmit={reset}>
         <CodeField value={code} onChange={typeCode} focusOnShow />
@@ -183,19 +185,21 @@ export function ResetPasswordPage() {
         </div>
       </form>
       <p className="auth-foot">
-        Wrong address?{" "}
-        <button
-          type="button"
-          className="auth-textlink"
-          onClick={() => {
-            setCode("");
-            setError(null);
-            setResent(false);
-            setStep("ask");
-          }}
-        >
-          Start over
-        </button>
+        <span className="auth-hug">
+          Wrong address?{" "}
+          <button
+            type="button"
+            className="auth-textlink"
+            onClick={() => {
+              setCode("");
+              setError(null);
+              setResent(false);
+              setStep("ask");
+            }}
+          >
+            Start over
+          </button>
+        </span>
       </p>
     </AuthLayout>
   );
