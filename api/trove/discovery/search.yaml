@@ -17,6 +17,14 @@ examples:
 # Librarian calls a member may make in an hour. A cached answer doesn't count.
 librarian_calls_per_hour: 30
 
+# A signed-out visitor's Librarian searches (visitors.py, Josef 2026-12-14). Only a finished fresh answer counts,
+# as for members. Each browser's day starts at its first search; past any of these the visitor is offered joining.
+visitor_searches_per_day: 3
+# Guards on the bill, whatever the visitor cookie says: per address (clearing cookies makes a new browser, not a
+# new address) and across the whole site, each over 24 hours from its first search.
+visitor_searches_per_address: 10
+visitor_searches_site: 300
+
 # How many books the Librarian reads in full for one search: the word match's best, over each chapter's text, its
 # search concepts and its tags (ask.py, stage one). The cost of a search grows with this, never with the shelf.
 librarian_reads: 12

@@ -3,7 +3,8 @@
 Josef chose the **Leaning Shelf with One Question** (ideas 1 and 2 of the search study, 2026-12-06). A member
 types a need. The shelf reacts at once to a word match. Then the Librarian either answers, and up to three books,
 best first, lean out, each with a sentence from its chapter and its own line on why, or asks one question whose choices come from the
-shelf. It can also say plainly that nothing fits. All search needs sign-in, including for members without a book.
+shelf. It can also say plainly that nothing fits. Members search without a book of their own, and since 2026-12-14 visitors
+search too, a few Librarian answers a day (see "Visitors").
 
 **Two stages (Josef, 2026-12-07).** The AI does only two things: it picks the best books (up to three since 2026-12-09) and says why. Every
 other result is the word match's, over each chapter's own text, its search concepts and its catalogue tags, with no
@@ -305,7 +306,7 @@ Librarian has been asked and hasn't answered. Neither lasts past the thing it sh
 | Nothing fits | the Librarian's own "nothing" | looking along the floor, then listening over the nearby searches |
 | Away | the call failed, broke or ran out of time; or `/status` says away | dozing (rest) at the field's end |
 | Resting | past the hour's calls (429) | an ask in flight stops writing and listens; after an answer the best comes up as on Esc |
-| Visitor | signed out | browsing the wheel until the first key, then a nod and listening; never asks |
+| Visitor, searches spent | signed out, past the day's searches (429) | browsing the wheel until the first key, then a nod and listening; never asks |
 
 A key, a chip added or taken out, or the field emptied stops the ask in flight; its late events are dropped, so a
 stale answer can't bring a book up or start the writing again. An answer folding into the field is the question's
@@ -573,3 +574,26 @@ searches that found nothing.
   character, that a good reference librarian asks the one question rather than guess: it then asked 5 times in 8, and 4 of the questions held. A choice's
   label may use its books' search concepts as well as their words, since labels are in the member's voice ("I never
   found what I wanted to study") and concepts say things that way; before, a third of offered choices were dropped.
+
+## Visitors (Josef, 2026-12-14)
+
+Signed out, search is the member's: the word match on every key and the real Librarian on Enter or a pause. It
+reverses 2026-12-06, when search needed an account and the field opened a Join panel. Checking a book out still needs
+an account.
+
+- **A search is one finished Librarian answer,** counted as members' calls are: only a fresh call that reaches `done`.
+  `GET /discovery/words`, a cached answer, a name, a call dropped at the next key, a failed call and the rerun after
+  a refine question are free.
+- **Three a day per browser** (`visitor_searches_per_day`), its day starting at its first search. The browser is a
+  signed visitor cookie (`trove_visitor`: HttpOnly, SameSite=Lax, Secure over https, signed with
+  `EMAIL_LINK_SECRET`), set by the first `/discovery/librarian` answer. The count is the server's
+  (`visitor_searches`, discovery's, a TTL index on `expires_at`); the client only ever hears 429.
+- **Guards on the bill,** whatever the cookie says: `visitor_searches_per_address` (10; clearing cookies makes a new
+  browser, not a new address) and `visitor_searches_site` (300). Both count every finished fresh visitor call, refine
+  reruns too. The address is `client_address`'s, the one the attempt limits use: the `TRUSTED_PROXY_HOPS`-th entry
+  from the right of X-Forwarded-For (1 on Render), since a caller can write anything on its left. Only a digest of
+  it is stored.
+- **Past any of them,** `/discovery/librarian` answers 429 before the stream; a cached answer still streams. The
+  books of the last answer stay on screen. The next search that would ask is the visitor's line and Join
+  (`VisitorWheel`, board SearchVisitorA), and Join or Enter carries the words typed into joining.
+- **The settings** are in `api/trove/discovery/search.yaml`, beside `librarian_calls_per_hour`.

@@ -1667,7 +1667,8 @@ cross-fade with no turn.
 Replaces "Searching the library (D2)" below. The boards are in `docs/design/shelf/project/`; the reasons are in
 `decisions.md` (2026-12-06 and 2026-12-07). Phone frames are 402×874, desktop 1440×900. `SearchHand` and `SearchBar`
 draw a plain bar so the books read clearly; build everything under the Trove header, as `SearchHeader` draws it.
-Search needs sign-in (Open browsing, below).
+Search needs sign-in (Open browsing, below); since 2026-12-14 visitors search too, a few Librarian answers a day
+(smart-search.md, "Visitors").
 
 **1. Opening search, under the header** (`SearchHeader`)
 - The header at rest is unchanged: wordmark, four links, the 330×44 field with its `/` hint, the 44px avatar tile.

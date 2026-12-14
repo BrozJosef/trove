@@ -57,10 +57,11 @@ def answer(books, title, chapter_title) -> str:
     return json.dumps({**reply, "picks": [pick], "heading": "This author has been there.", "nearby": []})
 
 
-async def test_search_needs_sign_in(client):
-    assert (await client.get("/discovery/words", params={"q": "premed"})).status_code == 401
+async def test_search_is_open_to_visitors_but_its_examples_are_not(client, shelf):
+    # Josef, 2026-12-14: visitors search too, a few Librarian answers a day (test_visitor_search.py).
+    assert (await client.get("/discovery/words", params={"q": "premed"})).status_code == 200
     assert (await client.get("/discovery/examples")).status_code == 401
-    assert (await client.post("/discovery/librarian", json={"need": "premed"})).status_code == 401
+    assert (await client.post("/discovery/librarian", json={"need": "premed"})).status_code == 200
 
 
 async def test_the_hand_follows_the_words_typed(client, shelf):

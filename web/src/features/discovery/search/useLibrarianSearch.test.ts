@@ -399,6 +399,30 @@ describe("useLibrarianSearch", () => {
     expect(result.current.resting).toBe(false);
   });
 
+  it("tells a visitor their searches are spent, and asks no more while the word match goes on (Josef 2026-12-14)", async () => {
+    const limited = vi.fn<Ask>(async () => {
+      throw new StreamError(429, 3600);
+    });
+    const words = vi.fn(none);
+    const { result } = renderHook(() => useLibrarianSearch({ ask: limited, words, visitor: true }));
+    act(() => result.current.setText("night shifts"));
+    act(() => result.current.submit());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(result.current.spent).toBe(true);
+    expect(result.current.resting).toBe(false);
+    act(() => result.current.setText("night shifts in the ER"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ASK_AFTER_MS * 2);
+    });
+    expect(limited).toHaveBeenCalledTimes(1);
+    expect(words).toHaveBeenLastCalledWith("night shifts in the ER", [], expect.anything());
+    // A fresh start keeps it: the day's limit is the server's, not the field's.
+    act(() => result.current.reset());
+    expect(result.current.spent).toBe(true);
+  });
+
   it("doesn't ask about a need shorter than three letters", async () => {
     const { ask } = librarian([]);
     const { result } = renderHook(() => useLibrarianSearch({ ask, words: none }));

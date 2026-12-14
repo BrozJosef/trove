@@ -90,6 +90,8 @@ export type SearchState = {
   tries: string[];
   /** Past the hour's Librarian calls: the Librarian rests until it clears, and the hand still follows the words. */
   resting: boolean;
+  /** A visitor's searches for the day are spent (Josef, 2026-12-14): the next search is the way to join. */
+  spent: boolean;
 };
 
 const START: SearchState = {
@@ -106,6 +108,7 @@ const START: SearchState = {
   heading: "",
   tries: [],
   resting: false,
+  spent: false,
 };
 
 /** A fresh ask: the Librarian's last answer goes. */
@@ -174,11 +177,14 @@ export function useLibrarianSearch({
   ask = postEvents,
   words = fetchWords,
   askAfter = ASK_AFTER_MS,
+  visitor = false,
 }: {
   ask?: typeof postEvents;
   words?: typeof fetchWords;
   /** How long typing must pause before the Librarian is asked (round 2 on a wide screen: 1s). */
   askAfter?: number;
+  /** Signed out: a 429 means the day's searches are spent (`spent`), not a Librarian resting. */
+  visitor?: boolean;
 } = {}) {
   const [text, setTextState] = useState("");
   const [tokens, setTokens] = useState<Token[]>([]);
@@ -274,11 +280,16 @@ export function useLibrarianSearch({
           clearTimeout(lookTimer.current);
           askedFor.current = null;
           // Past the hour's Librarian calls the hand still follows the words, and the field says the Librarian is
-          // resting until the limit clears. Anything else (a 503, a dropped connection) is the Librarian away: the
+          // resting until the limit clears. A visitor past the day's searches is offered joining instead, and isn't
+          // asked about again until it clears. Anything else (a 503, a dropped connection) is the Librarian away: the
           // word match stands, never "nothing fits".
           if (failure instanceof StreamError && failure.status === 429) {
             const wait = failure.retryAfter ? failure.retryAfter * 1000 : REST_MS;
             restUntil.current = Date.now() + wait;
+            if (visitor) {
+              setState((now) => ({ ...now, looking: false, phase: "typing", spent: true }));
+              return;
+            }
             clearTimeout(restTimer.current);
             restTimer.current = setTimeout(() => {
               restUntil.current = 0;
@@ -294,7 +305,7 @@ export function useLibrarianSearch({
             setState((now) => (now.phase === "reading" ? { ...now, looking: false, phase: "away" } : now));
         });
     },
-    [ask, stop],
+    [ask, stop, visitor],
   );
 
   const match = useCallback(
@@ -442,8 +453,9 @@ export function useLibrarianSearch({
     setTextState("");
     setTokens([]);
     // The limit outlasts a fresh start.
-    setState({ ...START, resting: Date.now() < restUntil.current });
-  }, [stop]);
+    const limited = Date.now() < restUntil.current;
+    setState({ ...START, resting: limited && !visitor, spent: limited && visitor });
+  }, [stop, visitor]);
 
   return { text, setText, submit, tokens, addThread, answer, dismissQuestion, removeToken, reset, ...state };
 }

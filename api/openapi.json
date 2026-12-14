@@ -3604,7 +3604,7 @@
           "Discovery"
         ],
         "summary": "Words",
-        "description": "The hand as the member types: the instant word match over every book's chapters (no AI), at most nine\nbooks, best first, and up to four threads from the catalogue to narrow it. Each chosen `thread` filters\nthe books. Nothing typed and no thread deals the library's first books.",
+        "description": "The hand as the member types: the instant word match over every book's chapters (no AI), at most nine\nbooks, best first, and up to four threads from the catalogue to narrow it. Each chosen `thread` filters\nthe books. Nothing typed and no thread deals the library's first books. Open to visitors, and never counted\n(Josef, 2026-12-14).",
         "operationId": "words_discovery_words_get",
         "security": [
           {
@@ -3668,7 +3668,7 @@
           "Discovery"
         ],
         "summary": "Librarian",
-        "description": "Ask the Librarian, streamed as server-sent events: words at once, then decision, the picks (each verified\nas it arrives), a heading, then for a vague need one refine question, nearby searches when nothing fits, and\ndone. A failure (the\nLibrarian away, a broken or slow call) ends in done \"nothing\" with `failed`, never an error: the words event's\nbooks are then the results. 429 before the stream once the hour's finished fresh calls are\nused up; a cached answer, a dropped call and a failed one don't count. Cancel the request when the member types again.",
+        "description": "Ask the Librarian, streamed as server-sent events: words at once, then decision, the picks (each verified\nas it arrives), a heading, then for a vague need one refine question, nearby searches when nothing fits, and\ndone. A failure (the\nLibrarian away, a broken or slow call) ends in done \"nothing\" with `failed`, never an error: the words event's\nbooks are then the results. 429 before the stream once the hour's finished fresh calls are\nused up; a cached answer, a dropped call and a failed one don't count. Cancel the request when the member types again.\n\nOpen to visitors (Josef, 2026-12-14), who get a few finished searches a day (visitors.py): 429 before the\nstream once one of their counts is spent, which the web app answers with the way to join.",
         "operationId": "librarian_discovery_librarian_post",
         "requestBody": {
           "content": {

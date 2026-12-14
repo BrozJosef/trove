@@ -184,6 +184,14 @@ The concept comes from Overdue, where every person *is* a book about themselves.
   page remains faintly visible but cannot be used until Search is closed. Selecting a result lifts
   that cover forward into the same full-screen book reader while the search results stay dimmed
   behind it; closing the book returns it to its result and preserves the query and results.
+- **Visitors search too, a few times a day** (Josef, 2026-12-14, reversing 2026-12-06's "search and checking a book
+  out need an account"): signed out, the search is the member's, with the real Librarian. A search is one finished
+  Librarian answer; the word match while typing, a cached answer, a dropped call and the rerun after a refine
+  question are free, as for members. Each browser gets 3 a day from its first, kept on the server against a signed
+  visitor cookie; guards on the bill cap visitors at 10 a day per address and 300 a day across the site
+  (`api/trove/discovery/search.yaml`). Past any of them, the next search is the visitor's line and Join, with the
+  words typed carried into joining. Checking a book out still needs an account (docs/design/smart-search.md,
+  "Visitors").
 - **"The Librarian recommends":** the AI recommends books to you.
 - **D3 recommendation (Alvisa, 2026-11-21; revised 2026-11-24):** this version stays signed-in. A member without a
   finished book sees the same large book graphic inviting them to create or finish theirs. Once
@@ -496,3 +504,6 @@ Joining (Josef, 2026-12-05, replacing the case.edu rule of 2026-11-16, A2, Danie
   - Check out again continues the same page and conversation under a New checkout rule (§6).
   - Lines record actions only; reminders are email only. Messages are up to 1,000 characters (§6).
   - The author's free time is hers across her checkouts, painted as she says yes (§7). Past meets is a section with Show all, not a page (§8).
+- **2026-12-14, visitors search (Josef):** signed out, the Librarian answers 3 searches a day per browser, with bill
+  guards of 10 a day per address and 300 across the site; then Join. Reverses 2026-12-06's "search needs an account"
+  (§5).

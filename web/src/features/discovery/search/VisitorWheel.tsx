@@ -17,8 +17,9 @@ import "./VisitorWheel.css";
 // SearchVisitorA, approved by Josef 2026-12-08). Member search's opening, unchanged (the books rise into the wheel,
 // middle first), then the line and the red Join, and a Librarian that reads its way along the wheel while it waits:
 // every 4s it glides to the next book, which lifts out of the fan while the floor takes its cover's colour. The first
-// key, or a hover on Join, stops it with a Nod. A visitor never asks the Librarian and never runs a search: the wheel
-// is the shelf as it is.
+// key, or a hover on Join, stops it with a Nod. Since 2026-12-14 (Josef) a visitor searches as a member does, a few
+// Librarian answers a day; this is their next search once those are spent. It never asks the Librarian: the wheel is
+// the shelf as it is.
 
 const LINE = "Join, then tell me what you’re trying to figure out.";
 

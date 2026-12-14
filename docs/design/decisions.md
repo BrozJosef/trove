@@ -2229,3 +2229,9 @@ from the app completely, instead being replaced by all these watercolor designs"
 from the live canvas as `docs/design/art/watercolor/set-2` (covers 472 x 688, title pages 1140 x 1368, manifest with
 cover and page inks). Set 1's ten keep their keys. Each retired strata design maps to its own watercolour repainting
 so members who chose one keep the same picture. The animations session makes the clips for all 35, async.
+
+## 2026-12-14: visitors search with the real Librarian, a few times a day (Josef)
+
+- **Signed out, search is the member's,** with 3 finished Librarian answers a day per browser, then the visitor's
+  line and Join (SearchVisitorA) for the next search. Guards on the bill: 10 a day per address, 300 across the site.
+  Reverses 2026-12-06's "search needs an account". Details in smart-search.md, "Visitors".

@@ -1613,7 +1613,8 @@ export interface paths {
          * Words
          * @description The hand as the member types: the instant word match over every book's chapters (no AI), at most nine
          *     books, best first, and up to four threads from the catalogue to narrow it. Each chosen `thread` filters
-         *     the books. Nothing typed and no thread deals the library's first books.
+         *     the books. Nothing typed and no thread deals the library's first books. Open to visitors, and never counted
+         *     (Josef, 2026-12-14).
          */
         get: operations["words_discovery_words_get"];
         put?: never;
@@ -1641,6 +1642,9 @@ export interface paths {
          *     Librarian away, a broken or slow call) ends in done "nothing" with `failed`, never an error: the words event's
          *     books are then the results. 429 before the stream once the hour's finished fresh calls are
          *     used up; a cached answer, a dropped call and a failed one don't count. Cancel the request when the member types again.
+         *
+         *     Open to visitors (Josef, 2026-12-14), who get a few finished searches a day (visitors.py): 429 before the
+         *     stream once one of their counts is spent, which the web app answers with the way to join.
          */
         post: operations["librarian_discovery_librarian_post"];
         delete?: never;
