@@ -2,6 +2,8 @@
 
 A search is one finished fresh answer, as for members (search.py, "count only the calls that finish"): the word match
 while typing, a cached answer, a call dropped at the next key and the rerun after a refine question are all free.
+The rerun is free only when this browser was really asked that question, and only once (`offer_refine`): a request
+that merely carries a `question` is a search like any other.
 Each browser gets `visitor_searches_per_day`, kept against a signed visitor cookie, and its day starts at its first
 search. Two guards on the bill hold whatever the cookie says, since clearing cookies makes a new browser: one per
 address and one across the site. Every count is the server's; the client only hears 429 once one is spent, and shows
@@ -19,6 +21,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from trove.auth.service import client_address, cookie_is_secure
 from trove.core.config import get_settings
+from trove.discovery import instant
 from trove.discovery.search import settings
 
 COOKIE = "trove_visitor"
@@ -120,6 +123,47 @@ async def count_visitor_search(
             ],
             upsert=True,
         )
+
+
+def _refine_key(visitor: str, need: str, threads: list[str], question: str) -> str:
+    # The need as the web app compares it (capitals, spaces and punctuation apart), with its threads and question.
+    asked = "\n".join([" ".join(instant.words(need)), ";".join(sorted(threads)), " ".join(question.split())])
+    return f"refine:{visitor}:{hashlib.sha256(asked.encode()).hexdigest()[:32]}"
+
+
+async def offer_refine(
+    database: AsyncDatabase, visitor: str, need: str, threads: list[str], question: str
+) -> None:
+    """This browser was asked `question` about this need: its answer is one free rerun. Asked again, a question
+    already answered stays answered."""
+    await database.visitor_searches.update_one(
+        {"_id": _refine_key(visitor, need, threads, question)},
+        {"$setOnInsert": {"used": False, "expires_at": datetime.now(UTC) + DAY}},
+        upsert=True,
+    )
+
+
+async def has_free_rerun(
+    database: AsyncDatabase, visitor: str, need: str, threads: list[str], question: str
+) -> bool:
+    found = await database.visitor_searches.find_one(
+        {
+            "_id": _refine_key(visitor, need, threads, question),
+            "used": False,
+            "expires_at": {"$gt": datetime.now(UTC)},
+        }
+    )
+    return found is not None
+
+
+async def use_free_rerun(
+    database: AsyncDatabase, visitor: str, need: str, threads: list[str], question: str
+) -> bool:
+    """Spend the free rerun, or False when another request got there first: that one then counts."""
+    done = await database.visitor_searches.update_one(
+        {"_id": _refine_key(visitor, need, threads, question), "used": False}, {"$set": {"used": True}}
+    )
+    return done.modified_count == 1
 
 
 def _aware(moment: datetime) -> datetime:

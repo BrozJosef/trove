@@ -539,6 +539,19 @@ describe("D1 shelf and reader", () => {
     ).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
   });
+  it("shows no empty library while partner shelves have books", async () => {
+    answering({
+      "/books": { books: [], next: null },
+      "/discovery/shelves": { shelves: [] },
+      "/books/partner-shelves": {
+        shelves: [{ key: "veale", title: "From the Veale Institute", books: [startingOver] }],
+      },
+    });
+    renderShelf();
+    expect(await screen.findByRole("region", { name: "From the Veale Institute" })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Recently added" })).toBeNull());
+    expect(screen.queryByText("No books on the shelf yet.")).toBeNull();
+  });
   it("refreshes an empty shelf", async () => {
     api.GET.mockResolvedValue(response({ books: [], next: null }));
     renderShelf();

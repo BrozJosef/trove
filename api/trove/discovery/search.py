@@ -239,7 +239,7 @@ def _threads(snapshot: Shelf, hand: list[str], query: str, chosen: list[str]) ->
     return kept
 
 
-def words(snapshot: Shelf, query: str, chosen: list[str], *, asker_id: str) -> dict:
+def words(snapshot: Shelf, query: str, chosen: list[str], *, asker_id: str | None) -> dict:
     """The hand for what's typed so far: up to nine books, best first, and up to four threads to narrow it.
     Nothing typed and no thread chosen deals the library's first books. A member's name deals only the books by
     that name; `near` holds those found by a close spelling rather than the name itself."""
@@ -268,7 +268,9 @@ def words(snapshot: Shelf, query: str, chosen: list[str], *, asker_id: str) -> d
         # Books whose own words hold the search first, then those found by a fact, then by a related idea (Josef,
         # 2026-12-09); the word match's order within each.
         hand.sort(key=lambda i: _KIND_ORDER[explained[i]["kind"]] if i in explained else 3)
-    offered = _threads(snapshot, hand, query, chosen) if hand and (query.strip() or chosen) else []
+    # None past MAX_THREADS chosen: the API takes no more, so one more would only be refused.
+    more = len(chosen) < MAX_THREADS and bool(query.strip() or chosen)
+    offered = _threads(snapshot, hand, query, chosen) if hand and more else []
     return {
         "book_ids": hand,
         "quotes": explained,
@@ -313,7 +315,7 @@ def _open(query: str) -> bool:
     return unfinished or last in instant.STOP_WORDS or instant.stem(last) in instant.STOP_WORDS
 
 
-def examples(snapshot: Shelf, *, asker_id: str) -> list[str]:
+def examples(snapshot: Shelf, *, asker_id: str | None) -> list[str]:
     """The prompt's examples, in order, each kept only while it finds a book this member could open."""
     others = [b for b in snapshot.books if b["author_id"] != asker_id]
     own = {b["_id"] for b in snapshot.books} - {b["_id"] for b in others}

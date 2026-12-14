@@ -8,19 +8,21 @@ export type PartnerShelf = components["schemas"]["PartnerShelf"];
 let remembered: PartnerShelf[] | null = null;
 
 /** The partner shelves that have books (Josef, 2026-12-09), each a title and its books. A failed read shows none:
- *  these shelves are extra, and the rest of the library carries on without them. */
-export function usePartnerShelves(): PartnerShelf[] {
-  const [shelves, setShelves] = useState<PartnerShelf[]>(() => remembered ?? []);
+ *  these shelves are extra, and the rest of the library carries on without them. null until the first answer. */
+export function usePartnerShelves(): PartnerShelf[] | null {
+  const [shelves, setShelves] = useState<PartnerShelf[] | null>(() => remembered);
   useEffect(() => {
     let live = true;
     api
       .GET("/books/partner-shelves")
       .then(({ data }) => {
-        if (!live || !data?.shelves) return;
-        remembered = data.shelves;
-        setShelves(data.shelves);
+        if (!live) return;
+        if (data?.shelves) remembered = data.shelves;
+        setShelves(data?.shelves ?? remembered ?? []);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (live) setShelves(remembered ?? []);
+      });
     return () => {
       live = false;
     };
