@@ -1592,8 +1592,8 @@ export interface paths {
         };
         /**
          * Search Examples
-         * @description The search prompt's examples, in order: each at most 24 characters and finding a book this member can
-         *     open. One shows every 5 seconds.
+         * @description The search prompt's examples, in order: each at most 24 characters and finding a book this reader can
+         *     open. One shows every 5 seconds. Open to visitors, like the word match.
          */
         get: operations["search_examples_discovery_examples_get"];
         put?: never;

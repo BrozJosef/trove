@@ -5,5 +5,6 @@ description, link or badge. A second partner is one more line."""
 PARTNER_SHELVES: dict[str, str] = {
     "veale": "From the Veale Institute",
 }
-# A partner shelf shows at most this many books.
-PARTNER_SHELF_LIMIT = 60
+# A partner shelf shows at most this many books. Search reads its books through the partner shelves, so this stays
+# well above a shelf's size: a book past it could not be found.
+PARTNER_SHELF_LIMIT = 200

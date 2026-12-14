@@ -6,7 +6,8 @@ Owns:
   threads and shelf for a week (ask.py).
 - `librarian_calls`: each member's count of fresh Librarian calls this hour (search.py).
 - `visitor_searches`: signed-out visitors' counts of finished Librarian searches, per browser (a signed cookie), per
-  address (a digest) and across the site, each for 24 hours from its first (visitors.py).
+  address (a digest) and across the site, each for 24 hours from its first; and each refine question a
+  browser was asked, which is one free rerun (visitors.py).
 - `recommendations`: the signed-in member's short-lived, grounded Librarian pick. Claude chooses among
   eligible books using author-approved public text; discovery validates the choice and evidence. After a
   failed call it keeps a 30-minute wait record instead, so the shelf doesn't ask again on every load.
