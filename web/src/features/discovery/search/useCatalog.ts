@@ -25,6 +25,12 @@ async function fetchCatalog(): Promise<BookCard[]> {
     if (!data.next) break;
     after = data.next;
   }
+  // /books leaves out the books standing on a partner shelf, but search reaches every book: without them a library
+  // of only partner books opened search on an empty hand.
+  const { data: partners } = await api.GET("/books/partner-shelves");
+  const seen = new Set(books.map((book) => book.id));
+  for (const shelf of partners?.shelves ?? [])
+    for (const book of shelf.books) if (!seen.has(book.id) && seen.add(book.id)) books.push(book);
   const own = await loadOwnBook();
   return books.filter((book) => book.id !== own?.id);
 }
