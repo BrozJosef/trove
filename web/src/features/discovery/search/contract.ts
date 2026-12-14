@@ -7,7 +7,8 @@ type Schemas = components["schemas"];
 
 export type Decision = Schemas["DoneEvent"]["decision"];
 export type Option = Schemas["QuestionOption"];
-export type Question = Schemas["QuestionEvent"];
+/** The refine question: after the books, only for a vague need (Josef, 2026-12-10). */
+export type Question = Schemas["RefineEvent"];
 export type QuestionKind = Question["kind"];
 export type Pick = Schemas["PickEvent"];
 export type Thread = Schemas["SearchThread"];
@@ -18,7 +19,7 @@ export type WordsQuote = Schemas["WordsQuote"];
 export type LibrarianEvent =
   | { event: "words"; data: Schemas["WordsEvent"] }
   | { event: "decision"; data: Schemas["DecisionEvent"] }
-  | { event: "question"; data: Question }
+  | { event: "refine"; data: Question }
   | { event: "pick"; data: Pick }
   | { event: "heading"; data: Schemas["HeadingEvent"] }
   | { event: "try"; data: Schemas["TryEvent"] }

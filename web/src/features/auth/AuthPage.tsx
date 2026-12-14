@@ -107,7 +107,7 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
       title={signingUp ? (requested ? "Join Trove to ask." : "Join Trove.") : "Welcome back."}
       line={
         signingUp
-          ? "You are the author of the book you haven’t written yet."
+          ? "Your next chapter, from someone who lived it."
           : arrival?.sessionEnded
             ? "Your session ended. Sign in to pick up where you left off."
             : null

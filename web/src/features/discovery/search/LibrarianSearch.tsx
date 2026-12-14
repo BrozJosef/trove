@@ -61,21 +61,22 @@ export function LibrarianSearch({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   startQuery?: string;
-  /** Signed out: the same opening, then the visitor's line and Join while the Librarian browses (VisitorWheel). The
-   *  words stay in the field only, for after joining: no search runs and the Librarian is never asked. */
+  /** Signed out: the same search as a member's, a few Librarian answers a day (Josef, 2026-12-14). Once they are
+   *  spent, the next search is the visitor's line and Join while the Librarian browses (VisitorWheel), and the words
+   *  typed carry into joining. */
   visitor?: boolean;
   /** A visitor's Join, or Enter: with the words typed so far. */
   onJoin?: (words: string) => void;
 }) {
   const narrow = useNarrow();
   // Round 2 on a wide screen asks the Librarian on Enter or a 1s pause (system.md, round 2, 1.4).
-  const search = useLibrarianSearch({ askAfter: ROUND_2_ASK_MS });
+  const search = useLibrarianSearch({ askAfter: ROUND_2_ASK_MS, visitor });
+  // A visitor whose searches are spent: the line and Join, with the books they had still where they were until now.
+  const joining = visitor && search.spent;
   const fieldMark = useRef<HTMLSpanElement>(null);
   const catalog = useCatalog(open);
-  const librarianAway = useLibrarianAway(open && !visitor);
-  // A visitor's words: kept here, never given to the search.
-  const [visitorWords, setVisitorWords] = useState("");
-  const words = visitor ? visitorWords : search.text;
+  const librarianAway = useLibrarianAway(open && !joining);
+  const words = search.text;
   const field = useRef<HTMLLabelElement>(null);
   const from = useRef<DOMRect | null>(null);
   const [keyboard, setKeyboard] = useState(0);
@@ -143,7 +144,6 @@ export function LibrarianSearch({
     if (!left.current || (!open && leaving)) return;
     left.current = false;
     reset();
-    setVisitorWords("");
     forgetCatalog();
   }, [open, leaving, reset]);
 
@@ -183,7 +183,7 @@ export function LibrarianSearch({
   }, [onOpenChange, triggerRef]);
 
   function join() {
-    const kept = visitorWords;
+    const kept = search.text;
     close();
     onJoin?.(kept);
   }
@@ -236,22 +236,24 @@ export function LibrarianSearch({
     stopGlide.current = glide(element, before, after, anchor);
   }, [open]);
 
-  // A visitor's phone opens search without the keyboard, so the books and Join are in view; a tap on the field brings
-  // it up. The opening tap's click lands on the grown field's label, which would focus the field again: it doesn't.
+  // A visitor's phone, once their searches are spent, opens search without the keyboard, so the books and Join are in
+  // view; a tap on the field brings it up. The opening tap's click lands on the grown field's label, which would focus the field again: it doesn't.
   const openedAt = useRef(0);
   useEffect(() => {
     const label = field.current;
-    if (!visitor || !narrow || !label) return;
+    if (!joining || !narrow || !label) return;
     const keepKeyboardDown = (event: MouseEvent) => {
       if (event.target !== triggerRef.current && performance.now() - openedAt.current < 600)
         event.preventDefault();
     };
     label.addEventListener("click", keepKeyboardDown);
     return () => label.removeEventListener("click", keepKeyboardDown);
-  }, [visitor, narrow, triggerRef]);
+  }, [joining, narrow, triggerRef]);
+  // Only as search opens: a visitor typing when their searches run out keeps the keyboard they are using.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: as search opens
   useLayoutEffect(() => {
-    if (open && visitor && narrow) triggerRef.current?.blur();
-  }, [open, visitor, narrow, triggerRef]);
+    if (open && joining && narrow) triggerRef.current?.blur();
+  }, [open]);
 
   // A phone's keyboard: the wheel rises so the front book stays whole above it.
   useEffect(() => {
@@ -323,8 +325,7 @@ export function LibrarianSearch({
   // They stay whenever there are some (Josef 2026-12-09: he hardly ever saw them): while the Librarian reads, and
   // after an answer or Esc, over a book up top too: their slot under the field is kept for them (UI Design 2026-12-09,
   // A). They step aside only for the question's panel.
-  const threadsOn =
-    available.length > 0 && search.phase !== "question" && (/\s$/.test(search.text) || asked.current);
+  const threadsOn = available.length > 0 && !search.question && (/\s$/.test(search.text) || asked.current);
   // The last threads shown stay drawn while they fade out.
   const lastThreads = useRef(available);
   if (available.length) lastThreads.current = available;
@@ -377,9 +378,9 @@ export function LibrarianSearch({
           enterKeyHint="search"
           onFocus={openSearch}
           onClick={openSearch}
-          onChange={(event) => (visitor ? setVisitorWords : search.setText)(event.target.value)}
+          onChange={(event) => search.setText(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && visitor) {
+            if (event.key === "Enter" && joining) {
               event.preventDefault();
               join();
               return;
@@ -461,16 +462,16 @@ export function LibrarianSearch({
   return (
     <>
       {fieldNode}
-      {roundTwo && visitor && (
+      {roundTwo && joining && (
         <VisitorWheel
           catalog={catalog}
           phone={narrow}
           keyboard={keyboard}
-          typed={Boolean(visitorWords)}
+          typed={Boolean(search.text)}
           onJoin={join}
         />
       )}
-      {roundTwo && !visitor && (
+      {roundTwo && !joining && (
         <>
           <WheelSearch
             search={search}

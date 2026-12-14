@@ -571,19 +571,14 @@ LIBRARIAN_QUESTIONS = [
 LIBRARIAN_NEARBY = ["grant writing", "pitching", "night shifts", "leaving pre-med"]
 
 
-def _shelf_reply(
-    decision: str, *, kind="choose", question="", need_token="", options=(), picks=(), heading="", nearby=()
-) -> dict:
-    # In the schema's order, so the reply streams the way the real one does.
+def _shelf_reply(decision: str, *, picks=(), heading="", nearby=(), refine: dict | None = None) -> dict:
+    # In the schema's order, so the reply streams the way the real one does: the refine block last.
     return {
         "decision": decision,
-        "kind": kind,
-        "question": question,
-        "need_token": need_token,
-        "options": list(options),
         "picks": list(picks),
         "heading": heading,
         "nearby": list(nearby),
+        "refine": refine or {"question": "", "kind": "choose", "need_token": "", "options": []},
     }
 
 
@@ -594,7 +589,9 @@ def _librarian(text: str) -> dict:
     shelf = json.loads(_between(text, "shelf") or "[]")
     need, reply = _between(text, "need"), _between(text, "reply")
     titles = {book["book"]: book["book_id"] for book in shelf}
-    if not reply:
+    # A vague need gets its books and, after them, one question to tell them apart; a reply never does.
+    refine = None
+    if not reply and "<near_only/>" not in text:
         said = set(re.findall(r"[a-z]+", need.casefold()))
         for words, (kind, question, need_token), choices in LIBRARIAN_QUESTIONS:
             options = [
@@ -602,15 +599,9 @@ def _librarian(text: str) -> dict:
                 for label, token, named in choices
             ]
             options = [option for option in options if option["book_ids"]]
-            if (
-                len(options) >= 2
-                and len(need.split()) <= 8
-                and said & set(words)
-                and "<no_question/>" not in text
-            ):
-                return _shelf_reply(
-                    "ask", kind=kind, question=question, need_token=need_token, options=options
-                )
+            if len(options) >= 2 and len(need.split()) <= 8 and said & set(words):
+                refine = {"question": question, "kind": kind, "need_token": need_token, "options": options}
+                break
     books = [
         {
             "_id": book["book_id"],
@@ -653,7 +644,7 @@ def _librarian(text: str) -> dict:
         fit = "exact" if not picks else "close" if result["score"] < found[0]["score"] / 2 else "exact"
         picks.append({"chapter_id": chapter["chapter_id"], "fit": fit, "sentence": int(number), "why": why})
     heading = "These authors have been somewhere close to this."
-    return _shelf_reply("answer", picks=picks, heading=heading)
+    return _shelf_reply("answer", picks=picks, heading=heading, refine=refine)
 
 
 def _start(text: str) -> dict:

@@ -57,10 +57,11 @@ def answer(books, title, chapter_title) -> str:
     return json.dumps({**reply, "picks": [pick], "heading": "This author has been there.", "nearby": []})
 
 
-async def test_search_needs_sign_in(client):
-    assert (await client.get("/discovery/words", params={"q": "premed"})).status_code == 401
+async def test_search_is_open_to_visitors_but_its_examples_are_not(client, shelf):
+    # Josef, 2026-12-14: visitors search too, a few Librarian answers a day (test_visitor_search.py).
+    assert (await client.get("/discovery/words", params={"q": "premed"})).status_code == 200
     assert (await client.get("/discovery/examples")).status_code == 401
-    assert (await client.post("/discovery/librarian", json={"need": "premed"})).status_code == 401
+    assert (await client.post("/discovery/librarian", json={"need": "premed"})).status_code == 200
 
 
 async def test_the_hand_follows_the_words_typed(client, shelf):
@@ -199,6 +200,78 @@ async def test_fresh_calls_are_limited_but_cached_answers_are_not(client, databa
     assert len(fake_claude.requests) == 1
 
 
+async def test_only_a_call_that_finishes_counts_toward_the_hour(client, database, shelf, fake_claude):
+    # Josef, 2026-12-10: "count only the calls that finish". A failed call (here a reply that isn't one) leaves the
+    # count as it was; a finished one adds one.
+    _, headers = await sign_in(client)
+    fake_claude.responses.append(text_message("not a reply"))
+    failed = await client.post("/discovery/librarian", json={"need": "something new"}, headers=headers)
+    assert events(failed)[-1] == {"type": "done", "decision": "nothing", "failed": True}
+    assert await database.librarian_calls.count_documents({}) == 0
+    fake_claude.responses.append(
+        text_message(
+            answer(shelf, "From Pre-Med to Product", "Telling my parents I wasn't going to medical school")
+        )
+    )
+    need = {"need": "my parents want me to be a doctor"}
+    assert (
+        events(await client.post("/discovery/librarian", json=need, headers=headers))[-1]["decision"]
+        == "answer"
+    )
+    assert [c["count"] async for c in database.librarian_calls.find()] == [1]
+
+
+async def test_a_call_dropped_before_it_finishes_is_not_counted(database, shelf, monkeypatch):
+    # The field drops a call at the next key: its stream closes before `done`, and nothing is counted.
+    from trove.discovery import router as routes
+
+    counted = []
+
+    async def count(database, user_id):
+        counted.append(user_id)
+
+    monkeypatch.setattr(routes.hand, "count_librarian_call", count)
+
+    async def events_until(stream, kind):
+        async for chunk in stream:
+            if f"event: {kind}" in chunk:
+                return
+
+    class _Request:
+        app = None
+
+        async def is_disconnected(self):
+            return False
+
+    from tests.fakes import FakeClaude
+
+    claude = FakeClaude(
+        [
+            text_message(
+                answer(
+                    shelf, "From Pre-Med to Product", "Telling my parents I wasn't going to medical school"
+                )
+            )
+        ]
+    )
+    monkeypatch.setattr(routes, "optional_claude", lambda request: claude)
+    monkeypatch.setattr(routes.ask, "searcher_of", _no_searcher)
+    response = await routes.librarian(
+        routes.LibrarianRequest(need="my parents want me to be a doctor"),
+        _Request(),
+        user={"_id": "reader"},
+        database=database,
+    )
+    stream = response.body_iterator
+    await events_until(stream, "pick")
+    await stream.aclose()
+    assert counted == []
+
+
+async def _no_searcher(database, user_id):
+    return ""
+
+
 async def test_a_request_is_held_to_its_limits(client, shelf):
     _, headers = await sign_in(client)
     for body in (
@@ -247,3 +320,14 @@ async def test_without_a_book_the_librarian_is_told_nothing_about_the_searcher(c
         "/discovery/librarian", json={"need": "my parents want me to be a doctor"}, headers=headers
     )
     assert "<searcher>" not in fake_claude.requests[0]["messages"][0]["content"][1]["text"]
+
+
+def test_the_search_field_knows_the_same_filler_words_as_the_word_match():
+    # The field waits longer after a filler word (Josef, 2026-12-10), so its copy must not drift from the server's.
+    import re
+    from pathlib import Path
+
+    from trove.discovery import instant
+
+    source = Path(__file__).resolve().parents[2] / "web/src/features/discovery/search/stopWords.ts"
+    assert set(re.findall(r'"([a-z0-9]+)"', source.read_text())) == set(instant.STOP_WORDS)

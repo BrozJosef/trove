@@ -173,6 +173,10 @@ async def ensure_indexes(database: AsyncDatabase) -> None:
     await database.librarian_calls.create_index(
         "expires_at", expireAfterSeconds=0, name="librarian_calls_expiry"
     )
+    # Visitors' searches (visitors.py), each ledger gone 24 hours after its first.
+    await database.visitor_searches.create_index(
+        "expires_at", expireAfterSeconds=0, name="visitor_searches_expiry"
+    )
     # The catalogue (tagging.py): one document per chapter, read and replaced a book at a time.
     await database.catalogue.create_index("book_id", name="catalogue_book")
     await database.catalogue.create_index("author_id", name="catalogue_author")

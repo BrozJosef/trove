@@ -39,7 +39,7 @@ A full rewrite into pure personality was tried first, and it did worse on Josef'
 - whatever the book's status: a draft from their interview counts, since it's their topics in their own approved words;
 - for the Librarian to understand where they come from and what would be new to them. A heading can meet them where they are ("You run the numbers; this author ran the floor."), and the pick still answers the need, never "someone like you";
 - never included: the résumé, the interviewer's questions (they can carry résumé details), raw answers, contact details, or anything about anyone else;
-- visitors get none. The route needs sign-in today; when the public shelf gets search, a visitor's call carries no `<searcher>`;
+- visitors get none: since 2026-12-14 visitors search (smart-search.md, "Visitors"), and a visitor's call carries no `<searcher>`, so it shares the plain answer a member without a book gets;
 - cached per searcher: the searcher is part of the answer's cache key, so an answer written to one member is never replayed to another. A member without a book shares the plain answer. `EVENTS_VERSION` is 7, so answers cached under the old prompt are asked again.
 
 **Code keeps facts and drops taste.** The heading checks now drop only a heading about several books ("two authors", "these founders"); "a second language" stays. A near heading that says how it fits ("Not Czech itself, but…") is kept. A near pick with no heading still gets the plain stand-in.

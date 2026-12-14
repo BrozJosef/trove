@@ -267,6 +267,7 @@ so leave the art layer out (keep a place for one image under each page's content
 
 Patterns added after v1. Each entry: name, the task it solves, date, owner, snippet or link.
 
+- **A question beside the answer** (canvas page "Librarian search", board `SearchRefine`; 2026-12-10, Trove UI; approved by Josef 2026-12-11): when the Librarian asks while its books are already shown, the question panel unfolds from the field as before, but its choices sit in a wrapping row (36 high, 14px), and an X at the end of the question line closes it while the books stay. The X is a 40px square with the field's cross, on exactly the same centre as the field's X, so the two stack (Josef 2026-12-11). On desktop the book up top shrinks to at most 0.86 to fit between the panel (+24) and the row (−32), moving down with its words and chevrons; the row stays, and the words never come within 16px of it. On a phone the page below the field moves down by the panel's height. The spectacles sit in the question's mark while it is open and return to the note's mark on X or an answer. The panel doesn't take the focus. Esc closes the question first, then search. Built in `WheelSearch.tsx` (refine) and `QuestionPanel.tsx`.
 - **Covers on the boards are lettered as in the app**: each watercolour cover in its art's `coverInk` (cream on
   city, mesa and lighthouse at dusk), its name on the paint with no knockout; strata covers in ink on a white knockout.
 - **Shorter labels on a phone** (2026-12-07, Josef): where a full label would wrap or crowd its row under 720px, the
@@ -639,6 +640,16 @@ by `--bs` (`ui/styles.css`, the lettered book).
 - The hover handoff (board `BookHover`, row C) gives its lengths for a 150px book. Scale them with the book (the
   hinge sits at 11/150 of the width, the spine copy at 12.5/150). Built: `.book-rise` takes them from `--bs`.
 
+### Build handoff: the pick band with no book, the Librarian reading (canvas page "Open library", board `PickEmpty`, A "The Librarian, reading"; approved by Josef 2026-12-13)
+
+When the shelf's pick band has no book to show (`pickPromotion` with no failure and not busy, today's "The next story is coming" in `web/src/features/discovery/ShelfPage.tsx`), it must never read as an empty black box (Josef: "It should never look like that"). It shows only to members whose book is finished, so they already know the Librarian. The rule of 12-07 stands: the Librarian recommends only books that can be checked out, so no book takes the empty slot (option C, an unjoined author's book, was not approved).
+
+1. **Words.** The title stays **"The next story is coming"** (`.page-title`, as now). The line under it becomes the Librarian's own, in the first person, in `.voice feature-reason`: **"I’m reading the newest books on the shelf. My next pick will be waiting here."** No `feature-mark` chip, no author line, and no button: nothing to act on, so no red. The shelves below are the way on.
+2. **Desktop (above the phone breakpoint).** The band keeps the normal pick band's height (it holds its place) and centres its words vertically (`display:flex; flex-direction:column; justify-content:center`). Where the book would be, the Librarian's spectacles: the existing `LibrarianMark` (`web/src/features/discovery/LibrarianMark.tsx`) at **300px** wide, **96px** from the band's right edge, centred vertically, `--mk-face: var(--white)`, `--mk-ink: var(--ink)`, with their own dot tone as in the mark. Behind them, the normal band's rays (the `.burst` repeating-conic gradient, same strokes and colours), centred on the spectacles' centre (`calc(100% - 96px - 150px) 50%`). The ray layer starts 32px after the words' right edge (`--words-end` + 32px, as `.feature-rays`), fades in over 48px from its left edge, and is masked by a ring around the spectacles: clear to **150px**, full from 230px to 300px, gone by **420px**.
+3. **Phone.** The band hugs its words (no minimum height; 24px padding below the line). The title wraps in a column of at most **190px**. The spectacles sit top right, **92px** wide, **24px** from the right and **30px** from the top. Small rays sit round them, centred at `calc(100% - 70px) 52px`, masked clear to 50px, full from 58px to 64px, gone by 76px. The line runs the full width under both, **18px** below the title.
+4. **Motion.** The spectacles play the rig's `read` expression (`web/src/ui/rig/`, as search plays it) on a slow loop. Under reduced motion they are still. The band arrives as the normal band does, with no flash of an empty state first (the quiet-paper wait stays as it is).
+5. **Unchanged.** The busy ("The library is busy") and failed ("The Librarian is still looking") states keep their words and their Try again button.
+
 ### Build handoff: the contents page, the whole scene under a dot screen, no summaries (canvas page "The book", board `ContentsScene`, "B without summaries"; approved by Josef 2026-12-10; built 2026-12-10 in `e947ef4d`, Scene's `whole` prop in `BookReader`, `PhoneReader` and `OwnBook`)
 
 **What.** The contents page's scene no longer fades in over a short band under the list. The whole painting fills the
@@ -678,7 +689,7 @@ right page behind the words, and the contents sit on a screen of paper-coloured 
 **Mock code:** `docs/design/shelf/handoff-contents/` (`contents-mock.css` and `contents-mock.js` are what drew the board
 on the running app; the approved option is the `fd-bn` class with the `fd-b` rules). Questions go to UI Design.
 
-### Build handoff: a label under the author's name, only where the name blends (canvas page "The book", board `CoverNames`, "The label, hugging the name"; approved by Josef 2026-12-10; built 2026-12-10 in `842dfa51`, `web/src/ui/art/nameLabel.ts`; the general legibility rule below is being built)
+### Build handoff: a label under the author's name, only where the name blends (canvas page "The book", board `CoverNames`, "The label, hugging the name"; approved by Josef 2026-12-10; built 2026-12-10 in `842dfa51`, `web/src/ui/art/nameLabel.ts`; revised 2026-12-13, rule and balance, on `josef/cover-names-tune` `2700ced8` and round 2 `c6008f34`; approved by Josef 2026-12-13)
 
 **What.** On a few watercolour covers the author's name lands on busy paint and blends in (thread, umbrellas,
 sunflowers on the 12-cover test). On those covers only, the name sits on a flat label in the cover's own ground
@@ -688,8 +699,9 @@ sure we implement good logic on when to show it and when not, so it doesn't appe
 **The label.**
 - Fill: the art's ground colour, `nameGround`, a new field per art in `ui/art/watercolor/manifest.json` (below). Flat,
   square like the book, no radius, no border, no shadow, no fade.
-- Padding: the name's existing `2px 3px 1px` (× `--bs`), and the existing `-3px` left margin, so the letters don't move
-  when the label turns on.
+- Padding: the name's own `3px 4px 2.5px` (× `--bs`) and `-4px` left margin, so the letters don't move when the label
+  turns on. **The name (2026-12-13, CoverNamesTune):** a byline, not a second title. 12px (was 13), weight 700,
+  tracking .13em (was .16), 12px under the title (was 8). The readers' cover type (`.br-cover-type > span`) matches.
 - Width: hugs the name's **widest line**, never the column. A two-line name ("Elizabeth / Clayborne") ends at
   "Clayborne" + its padding, not at the cover's right edge. CSS alone can't shrink a wrapped box, so set the name's
   `width` to its widest line once fonts are ready: a `Range` over the name's text, `max(getClientRects().width)` +
@@ -700,17 +712,7 @@ sure we implement good logic on when to show it and when not, so it doesn't appe
 1. **What's measured:** the art itself (the cover file), not the rendered page, under the rectangle the name's text
    occupies (its line boxes, not the column). Map the rectangle into the image with the same `object-fit: cover`
    crop the cover uses.
-2. **The test (2026-12-10, general legibility rule, board `CoverNamesRule`).** Measure only the paint the letters
-   touch: each glyph of the name plus 1.5px around it (the glyph mask dilated by 1.5px), in the art itself, in the
-   176 × 257 frame. The name gets a label when **either**
-   - **it blends:** more than **2%** of that paint is under **2.5:1** WCAG contrast with `coverInk`, **or**
-   - **it's busy:** the lightness spread of that paint (standard deviation of CIE L*, 0–100) is over **12**
-     (streaks, flocks, brushwork behind the strokes).
-   No per-art lists, exceptions or tuning for one cover. Calibrated on 400 cases (40 arts × 5 title lengths × a one-
-   and a two-line name), each judged by eye; thresholds picked on 32 arts and checked on 8 held out: 1 false positive
-   and 1 miss out of 80 there, 10 and 8 out of 320 in training. The box-wide "share under 3:1" rule did worse (15 false
-   positives in training). Data: `docs/design/shelf/handoff-cover-names/calibration-400.json`; features:
-   `glyph_features.py`.
+2. **The test (revised 2026-12-13, board `CoverNamesTune`; the lost-edge rule and the balance approved by Josef; round 2, the crossed-letter test, approved as is 2026-12-13).** Per letter: the paint in a 1.5px ring around it, which is the letter's own mask dilated by 3 device px at 2x, less every letter's strokes. The letter's edge is lost where that paint is within **1.5:1** of `coverInk`. The name gets a label when its **two worst letters** lose more than **22%** of their edge on average. A soft, even ground keeps every edge, even at about 2.2:1 (cream on a dusk city), while a tree, palm, mountain, skyline or whale under a letter does not. No per-art lists. It replaces the 2026-12-10 rule (more than 2% of the paint under 2.5:1, or an L* spread over 12), which also labelled gentle tonal skies (Josef: "a few unnecessary name background blocks"). **Round 2: a letter crossed by a shape.** A name also gets a label when one letter's ring varies in lightness (L\* standard deviation of **10** or more) and more than **17%** of that ring is within **2:1** of `coverInk`. That is a coloured shape running through the letter at mid contrast, such as threads, petals or surf (Josef wanted sea cliffs, thread and blossom kept). Counts on the 139 named test covers: 31 labels today, 12 after round 1, 18 after round 2 (local shelf 7 to 1). Round 2 adds only blossom (O'Reilly), thread ×2, sea cliffs (Kowalczyk), autumn hills (Ibáñez) and koi (Desai). Blossom (Desai) and sea cliffs (Al-Sayed) stay without a label: only their last letter touches the shape, and the shape is far from the ink (over 4:1).
    **Glyph mask in the browser:** for each character of the name, take its rectangle with a `Range` over that one
    character, and `fillText` the character into an offscreen canvas at that position, in the name's computed font
    (so letter spacing needs no canvas support). Dilate by 1.5px (3 device px at 2x), then read the art's pixels under
@@ -1109,6 +1111,7 @@ This is one design for every open book: a reader's book, an unclaimed book, the 
   - Dots sit on a 7px grid and grow from nothing to 2.1px toward the heart.
   - **One colour: the book's colour (the warm accent taken from its art).** There is no blend to the page ink as on the boards.
   - It prints at 55%, so it can pass under the chips.
+  - **With no chips** (Josef, 2026-12-13): it must never reach the summary. It sits 105px lower, prints at 40%, and the plate's foot deepens to 44px (`--s-7`). The phone's author page already keeps it far below the words.
   - Dot tone only: no blur, no gradient fills.
 - **Right page:** the contents, set like a printed contents page.
   - The title in serif 44.
@@ -1397,7 +1400,7 @@ shows plain join). The email hint under Email. Dot shadows on fields, code boxes
 
 **Type and parts.**
 - **Title:** serif 600, 52px/1.02 (36px on a phone). 24px under it (18px on a phone).
-- **The line:** "You are the author of the book you haven't written yet." Join only, italic serif 24px/1.3 (19px
+- **The line:** "Your next chapter, from someone who lived it." (Josef, 2026-12-13). Join only, italic serif 24px/1.3 (19px
   on a phone), pulled up 14px (10px) under the title as its subtitle, 30px (20px) under it. Sign in has a line only
   when the session ended: "Your session ended. Sign in to pick up where you left off.", same style.
 - **Fields:** label sans 500 15px, 6px above. Input 52px tall (48px on a phone), white, `--line` ink, `--r`.
@@ -1664,7 +1667,8 @@ cross-fade with no turn.
 Replaces "Searching the library (D2)" below. The boards are in `docs/design/shelf/project/`; the reasons are in
 `decisions.md` (2026-12-06 and 2026-12-07). Phone frames are 402×874, desktop 1440×900. `SearchHand` and `SearchBar`
 draw a plain bar so the books read clearly; build everything under the Trove header, as `SearchHeader` draws it.
-Search needs sign-in (Open browsing, below).
+Search needs sign-in (Open browsing, below); since 2026-12-14 visitors search too, a few Librarian answers a day
+(smart-search.md, "Visitors").
 
 **1. Opening search, under the header** (`SearchHeader`)
 - The header at rest is unchanged: wordmark, four links, the 330×44 field with its `/` hint, the 44px avatar tile.
@@ -2184,8 +2188,8 @@ the other page ("Sign in" / "Create an account"), display caps 700 15px, `letter
 - **Left: the book.** The dot ground (`radial-gradient(circle, var(--ink) 1.3px, transparent 1.7px) 0 0/6px 6px` on
   `--paper`) with a 3px ink rule on its right. At the top, 56px in, the Librarian's line in a caption box (white,
   3px ink line, `padding:18px 24px 20px`, at most 520px, a hard offset shadow `8px 8px 0 -1px var(--paper), 8px
-  8px 0 1px var(--ink)`), in Newsreader italic 500 32px/1.2: "You are the author of the book you haven't written
-  yet." (join and confirm). Sign in and the reset have no caption box (Josef, 2026-12-02), except sign in's "Your
+  8px 0 1px var(--ink)`), in Newsreader italic 500 32px/1.2: "Your next chapter, from someone who lived it."
+  (join and confirm). Sign in and the reset have no caption box (Josef, 2026-12-02), except sign in's "Your
   session ended" line when that happened. At the foot, the book standing on a shelf, centred: 351px wide at
   236:344 (30% over the board's 270, Josef 2026-12-02), or less where the half's free height asks, so it always
   stands on the shelf with 32px or more above it (at 1280x720 join's is about 268px, sign in's 325px); on a short
@@ -2707,3 +2711,9 @@ Marks everything the Librarian says, so its words never read as the member's or 
 - Replaces the thin pen nib used on the search boards before.
 - The inline glyph is the filled outline with its viewBox cut to the true bounds (`spec.py` in the board scripts), set
   at .62em and centred on the first line of the text beside it.
+
+### A highlight under small lines on the dots (Josef, 2026-12-13, Trove UI Fixes; built: `web/src/features/auth/Auth.css`)
+
+The small grey lines of Join that can sit on the floor's dot gradient (the password hint and the line under Create
+account) get a tight `--white` band that hugs the words, `--s-1` at the sides, repeated on each wrapped line. It is a
+highlight, not a box: no border, no radius, no shadow.

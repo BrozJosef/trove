@@ -3604,7 +3604,7 @@
           "Discovery"
         ],
         "summary": "Words",
-        "description": "The hand as the member types: the instant word match over every book's chapters (no AI), at most nine\nbooks, best first, and up to four threads from the catalogue to narrow it. Each chosen `thread` filters\nthe books. Nothing typed and no thread deals the library's first books.",
+        "description": "The hand as the member types: the instant word match over every book's chapters (no AI), at most nine\nbooks, best first, and up to four threads from the catalogue to narrow it. Each chosen `thread` filters\nthe books. Nothing typed and no thread deals the library's first books. Open to visitors, and never counted\n(Josef, 2026-12-14).",
         "operationId": "words_discovery_words_get",
         "security": [
           {
@@ -3668,7 +3668,7 @@
           "Discovery"
         ],
         "summary": "Librarian",
-        "description": "Ask the Librarian, streamed as server-sent events: words at once, then decision, then a question or\nthe pick (verified as it arrives), a heading, nearby searches when nothing fits, and done. A failure (the\nLibrarian away, a broken or slow call) ends in done \"nothing\" with `failed`, never an error: the words event's\nbooks are then the results. 429 before the stream past the hour's fresh calls; a cached\nanswer doesn't count. Cancel the request when the member types again.",
+        "description": "Ask the Librarian, streamed as server-sent events: words at once, then decision, the picks (each verified\nas it arrives), a heading, then for a vague need one refine question, nearby searches when nothing fits, and\ndone. A failure (the\nLibrarian away, a broken or slow call) ends in done \"nothing\" with `failed`, never an error: the words event's\nbooks are then the results. 429 before the stream once the hour's finished fresh calls are\nused up; a cached answer, a dropped call and a failed one don't count. Cancel the request when the member types again.\n\nOpen to visitors (Josef, 2026-12-14), who get a few finished searches a day (visitors.py): 429 before the\nstream once one of their counts is spent, which the web app answers with the way to join.",
         "operationId": "librarian_discovery_librarian_post",
         "requestBody": {
           "content": {
@@ -3694,7 +3694,7 @@
                       "$ref": "#/components/schemas/DecisionEvent"
                     },
                     {
-                      "$ref": "#/components/schemas/QuestionEvent"
+                      "$ref": "#/components/schemas/RefineEvent"
                     },
                     {
                       "$ref": "#/components/schemas/PickEvent"
@@ -3715,7 +3715,7 @@
                     "mapping": {
                       "words": "#/components/schemas/WordsEvent",
                       "decision": "#/components/schemas/DecisionEvent",
-                      "question": "#/components/schemas/QuestionEvent",
+                      "refine": "#/components/schemas/RefineEvent",
                       "pick": "#/components/schemas/PickEvent",
                       "heading": "#/components/schemas/HeadingEvent",
                       "try": "#/components/schemas/TryEvent",
@@ -4731,7 +4731,6 @@
             "type": "string",
             "enum": [
               "answer",
-              "ask",
               "nothing"
             ],
             "title": "Decision"
@@ -4833,7 +4832,6 @@
             "type": "string",
             "enum": [
               "answer",
-              "ask",
               "nothing"
             ],
             "title": "Decision"
@@ -7086,48 +7084,6 @@
         ],
         "title": "Question"
       },
-      "QuestionEvent": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "question",
-            "title": "Type",
-            "default": "question"
-          },
-          "question": {
-            "type": "string",
-            "title": "Question"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "choose",
-              "scale",
-              "any"
-            ],
-            "title": "Kind"
-          },
-          "need_token": {
-            "type": "string",
-            "title": "Need Token"
-          },
-          "options": {
-            "items": {
-              "$ref": "#/components/schemas/QuestionOption"
-            },
-            "type": "array",
-            "title": "Options"
-          }
-        },
-        "type": "object",
-        "required": [
-          "question",
-          "kind",
-          "need_token",
-          "options"
-        ],
-        "title": "QuestionEvent"
-      },
       "QuestionOption": {
         "properties": {
           "label": {
@@ -7546,6 +7502,49 @@
         ],
         "title": "ReadingQuestionResponse",
         "description": "The question after a reading, for its author only."
+      },
+      "RefineEvent": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "refine",
+            "title": "Type",
+            "default": "refine"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "choose",
+              "scale",
+              "any"
+            ],
+            "title": "Kind"
+          },
+          "need_token": {
+            "type": "string",
+            "title": "Need Token"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionOption"
+            },
+            "type": "array",
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "kind",
+          "need_token",
+          "options"
+        ],
+        "title": "RefineEvent",
+        "description": "Only when the need is too vague to tell which situation it means, and after the picks: one question whose\nanswers tell the books apart. Answering it asks again with the reply, which never refines again."
       },
       "RemovalRequest": {
         "properties": {

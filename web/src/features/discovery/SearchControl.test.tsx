@@ -122,64 +122,72 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("a visitor's search", () => {
+describe("a visitor's search (Josef, 2026-12-14: a few Librarian answers a day)", () => {
   async function openAsVisitor() {
     renderSearch(true);
     fireEvent.focus(screen.getByRole("searchbox", { name: "Search books and people" }));
     // The shelf is public: the wheel is dealt from it signed out.
     expect(await screen.findByRole("button", { name: "Night Shifts, by Maya Chen" })).toBeTruthy();
-    expect(await screen.findByText(LINE, {}, { timeout: 3000 })).toBeTruthy();
     return screen.getByRole("searchbox", { name: "Ask anything" });
   }
 
-  it("opens as a member's does, then the line and the one Join", async () => {
-    await openAsVisitor();
-    expect(await screen.findByRole("button", { name: "Join" })).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Join" })).toHaveLength(1);
-    expect(screen.queryByText("Join Trove to search the library.")).toBeNull();
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
+  /** The server's answer once the visitor's searches for the day are spent. */
+  function spent() {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "/api/discovery/librarian"
+        ? new Response("{}", { status: 429, headers: { "Retry-After": "3600" } })
+        : new Response("{}", { status: 404 }),
+    );
+  }
 
-  it("keeps the typed words in the field and never searches or asks the Librarian", async () => {
+  it("searches as a member's does: the word match, then the Librarian's pick, and no Join", async () => {
     const field = await openAsVisitor();
     fireEvent.change(field, { target: { value: "working nights" } });
-    expect((field as HTMLInputElement).value).toBe("working nights");
-    // Longer than the Librarian's 1s pause.
-    await new Promise((resolve) => setTimeout(resolve, 1300));
-    const paths = api.GET.mock.calls.map(([path]) => path);
-    expect(paths).not.toContain("/discovery/words");
-    expect(paths).not.toContain("/status");
-    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain("/api/discovery/librarian");
-    // The line and Join stay; the spectacles turn to the field and nod.
-    expect(screen.getByText(LINE)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Join" })).toBeTruthy();
-  });
+    expect(await screen.findByText("She worked nights for six years.", {}, { timeout: 6000 })).toBeTruthy();
+    expect(api.GET.mock.calls.map(([path]) => path)).toContain("/discovery/words");
+    expect(screen.queryByText(LINE)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
+  }, 10000);
 
-  it("goes to join with the words on Join, for after joining", async () => {
+  it("offers joining, with the words kept, once the day's searches are spent", async () => {
+    spent();
     const field = await openAsVisitor();
     fireEvent.change(field, { target: { value: "night shifts" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Join" }));
+    expect(await screen.findByText(LINE, {}, { timeout: 5000 })).toBeTruthy();
+    expect((field as HTMLInputElement).value).toBe("night shifts");
+    // Join follows the line by 200ms.
+    expect(await screen.findAllByRole("button", { name: "Join" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Join" }));
     expect(await screen.findByText("Join page")).toBeTruthy();
     expect(joinReturn()).toEqual({ kind: "search", query: "night shifts" });
-  });
+  }, 10000);
 
-  it("goes to join on Enter too", async () => {
+  it("goes to join on Enter once they are spent, and asks the Librarian no more", async () => {
+    spent();
     const field = await openAsVisitor();
     fireEvent.change(field, { target: { value: "grant writing" } });
+    await screen.findByText(LINE, {}, { timeout: 5000 });
+    const asked = fetchMock.mock.calls.filter(([url]) => url === "/api/discovery/librarian").length;
+    fireEvent.change(field, { target: { value: "grant writing tips" } });
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/discovery/librarian")).toHaveLength(asked);
     fireEvent.keyDown(field, { key: "Enter" });
     expect(await screen.findByText("Join page")).toBeTruthy();
-    expect(joinReturn()).toEqual({ kind: "search", query: "grant writing" });
-  });
+    expect(joinReturn()).toEqual({ kind: "search", query: "grant writing tips" });
+  }, 10000);
 
   it("closes back to the resting field on Esc", async () => {
-    await openAsVisitor();
+    spent();
+    const field = await openAsVisitor();
+    fireEvent.change(field, { target: { value: "night shifts" } });
+    await screen.findByText(LINE, {}, { timeout: 5000 });
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() =>
       expect(screen.getByRole("searchbox", { name: "Search books and people" })).toBeTruthy(),
     );
     // It dissolves over the page (220ms), then is gone.
     await waitFor(() => expect(screen.queryByText(LINE)).toBeNull());
-  });
+  }, 10000);
 });
 
 describe("a member's search", () => {

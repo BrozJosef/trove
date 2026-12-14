@@ -483,10 +483,12 @@ describe("the words beside the book up top (Josef 2026-12-08: a book came up wit
   });
 });
 
-describe("a question opens whenever it comes (Josef 2026-12-09: he hardly ever saw one)", () => {
+describe("a vague need's refine question comes after its books (Josef, 2026-12-10)", () => {
+  const answer = vi.fn();
+  const dismissQuestion = vi.fn();
   const shelf = (state: Partial<Search>) => (
     <WheelSearch
-      search={searchAt({ text: "pre-med ", matched: ["b2", "b1"], ...state })}
+      search={searchAt({ text: "pre-med ", matched: ["b2", "b1"], answer, dismissQuestion, ...state })}
       catalog={CATALOG}
       fieldMark={createRef()}
       onOpen={vi.fn()}
@@ -496,7 +498,7 @@ describe("a question opens whenever it comes (Josef 2026-12-09: he hardly ever s
   );
   const asking = (question: string) =>
     ({
-      type: "question",
+      type: "refine",
       need_token: "pre-med",
       question,
       kind: "choose",
@@ -505,21 +507,67 @@ describe("a question opens whenever it comes (Josef 2026-12-09: he hardly ever s
         { label: "Staying", token: "Staying", book_ids: ["b1"] },
       ],
     }) as Search["question"];
+  const picked = {
+    phase: "answer",
+    picks: [
+      {
+        book_id: "b2",
+        chapter_id: "b2-1",
+        chapter_title: "A chapter",
+        sentence: "A sentence from b2.",
+        why: "Left the pre-med path and said so.",
+        match: "exact",
+      },
+    ],
+  } as Partial<Search>;
   const panel = (name: string) => screen.queryByRole("region", { name });
+  const up = () => screen.queryByRole("article", { name: /The Matched Book/ });
+  const words = () => document.querySelector(".sw-words:not([data-leaving])")?.textContent ?? "";
 
-  it("asked again after an answer, the second question opens once the first has closed", async () => {
+  it("opens once the best book is up, and its × closes it with the book and its reason still up", async () => {
     const { rerender } = render(shelf({}));
     await settle(1200);
     rerender(shelf({ phase: "reading" }));
     await settle(100);
-    rerender(shelf({ phase: "question", question: asking("Which part?") }));
-    await settle(4000);
+    rerender(shelf({ ...picked, question: asking("Which part?") }));
+    await settle(5000);
     expect(panel("Which part?")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Staying/ }));
+    expect(up()).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close the question" }));
+    expect(dismissQuestion).toHaveBeenCalled();
+    await settle(1000);
+    expect(panel("Which part?")).toBeNull();
+    expect(up()).toBeTruthy();
+    expect(words()).toContain("Left the pre-med path and said so.");
+  });
+
+  it("makes room for itself while open, and gives it back on Esc (SearchRefine, 2026-12-11)", async () => {
+    const { rerender } = render(shelf({}));
+    await settle(1200);
     rerender(shelf({ phase: "reading" }));
     await settle(100);
-    rerender(shelf({ phase: "question", question: asking("Still deciding, or decided?") }));
+    rerender(shelf({ ...picked, question: asking("Which part?") }));
     await settle(5000);
-    expect(panel("Still deciding, or decided?")).toBeTruthy();
+    const layer = document.querySelector<HTMLElement>(".sw-layer");
+    expect(layer?.dataset.refining).toBe("true");
+    // The first Esc is the question's: search itself stays open.
+    const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    document.dispatchEvent(esc);
+    expect(esc.defaultPrevented).toBe(true);
+    await settle(1000);
+    expect(panel("Which part?")).toBeNull();
+    expect(layer?.dataset.refining).toBeUndefined();
+    expect(up()).toBeTruthy();
+  });
+
+  it("an answer is the member's reply, asked again", async () => {
+    const { rerender } = render(shelf({}));
+    await settle(1200);
+    rerender(shelf({ phase: "reading" }));
+    await settle(100);
+    rerender(shelf({ ...picked, question: asking("Which part?") }));
+    await settle(5000);
+    fireEvent.click(screen.getByRole("button", { name: /Staying/ }));
+    expect(answer).toHaveBeenCalledWith(expect.objectContaining({ reply: "Staying", bookIds: ["b1"] }));
   });
 });

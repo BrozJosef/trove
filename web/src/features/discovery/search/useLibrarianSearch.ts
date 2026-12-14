@@ -11,15 +11,23 @@ import type {
   WordsQuote,
   WordsResponse,
 } from "./contract";
+import { STOP_WORDS } from "./stopWords";
 
 // The search's state (docs/design/system.md, "Build handoff: Librarian search"; timings from smart-search.md, "The
 // API"): every key re-deals the hand from the instant word match, with threads to narrow it; a pause in typing asks
-// the Librarian, who picks books, asks one question, or says plainly that nothing fits. Typing again stops it.
-// An answer to the question, or a chosen thread, becomes a token in the field.
+// the Librarian, who picks books or says plainly that nothing fits, and for a vague need also asks one question after
+// the books to refine them (Josef, 2026-12-10). Typing again stops it. An answer to that question, or a chosen
+// thread, becomes a token in the field.
 
+// When the Librarian is asked (Josef, 2026-12-10): Enter asks at once; a pause asks after ASK_AFTER_MS, or after
+// FILLER_ASK_MS when the last word is a filler word ("help me with"), since the member is likely mid-phrase; an edit
+// that changes only spaces, punctuation or capitals asks nothing new. Only a call that finishes counts toward the
+// hour's allowance, so one dropped at the next key costs nothing.
 /** How long typing must pause before the Librarian is asked. */
-export const ASK_AFTER_MS = 300;
-/** How long after asking the field shows the Librarian looking, if nothing has come: 1.2s after the last key. */
+export const ASK_AFTER_MS = 1000;
+/** The same, when the last word typed is a filler word (STOP_WORDS). */
+export const FILLER_ASK_MS = 2000;
+/** How long after asking the field shows the Librarian looking, if nothing has come yet. */
 export const LOOKING_AFTER_MS = 900;
 /** The word match runs on every key, but waits this long so a burst of keys sends one request. */
 const WORDS_AFTER_MS = 40;
@@ -36,7 +44,6 @@ export type Phase =
   | "typing"
   /** The Librarian has been asked; `looking` turns on the spectacles and dots if it takes a while. */
   | "reading"
-  | "question"
   | "answer"
   | "nothing"
   /** The Librarian couldn't be asked (away, or the call broke or ran out of time): the word match stands as the
@@ -75,6 +82,7 @@ export type SearchState = {
   pending: boolean;
   /** Books a chosen answer brings forward first. */
   favoured: string[];
+  /** The refine question, beside the books of an answer: never instead of them. Closing it keeps the books. */
   question: Question | null;
   picks: Pick[];
   heading: string;
@@ -82,6 +90,8 @@ export type SearchState = {
   tries: string[];
   /** Past the hour's Librarian calls: the Librarian rests until it clears, and the hand still follows the words. */
   resting: boolean;
+  /** A visitor's searches for the day are spent (Josef, 2026-12-14): the next search is the way to join. */
+  spent: boolean;
 };
 
 const START: SearchState = {
@@ -98,6 +108,7 @@ const START: SearchState = {
   heading: "",
   tries: [],
   resting: false,
+  spent: false,
 };
 
 /** A fresh ask: the Librarian's last answer goes. */
@@ -125,6 +136,40 @@ export async function fetchWords(
 const wordsKey = (need: string, kept: Token[]) =>
   `${need.trimStart().replace(/\s+/g, " ").toLowerCase()}|${threadIds(kept).join(",")}`;
 const threadIds = (tokens: Token[]) => tokens.flatMap((token) => (token.kind === "thread" ? [token.id] : []));
+/** A need's words as the word match reads them: lower case, accents, apostrophes and punctuation gone. */
+const needWords = (need: string) =>
+  need
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/['\u2019]/g, "")
+    .match(/[a-z0-9]+/g) ?? [];
+/** What the Librarian is asked about: an edit that changes only spaces, punctuation or capitals asks the same. */
+const askKey = (need: string, kept: Token[]) =>
+  `${needWords(need).join(" ")}|${kept.map((token) => (token.kind === "thread" ? token.id : `${token.question}=${token.label}`)).join("|")}`;
+// Common words that can finish a need ("startup advice", "I need help"): too common to search on, but no sign the
+// member is mid-phrase, so they get the normal wait.
+const ENDS_A_NEED = new Set([
+  "advice",
+  "tips",
+  "help",
+  "people",
+  "person",
+  "grad",
+  "grads",
+  "member",
+  "members",
+  "someone",
+  "something",
+  "anyone",
+  "way",
+  "lot",
+  "one",
+]);
+const endsOnFiller = (need: string) => {
+  const last = needWords(need).at(-1) ?? "";
+  return STOP_WORDS.has(last) && !ENDS_A_NEED.has(last);
+};
 const lastAnswer = (tokens: Token[]) =>
   tokens.filter((token): token is Extract<Token, { kind: "answer" }> => token.kind === "answer").at(-1);
 
@@ -132,11 +177,14 @@ export function useLibrarianSearch({
   ask = postEvents,
   words = fetchWords,
   askAfter = ASK_AFTER_MS,
+  visitor = false,
 }: {
   ask?: typeof postEvents;
   words?: typeof fetchWords;
   /** How long typing must pause before the Librarian is asked (round 2 on a wide screen: 1s). */
   askAfter?: number;
+  /** Signed out: a 429 means the day's searches are spent (`spent`), not a Librarian resting. */
+  visitor?: boolean;
 } = {}) {
   const [text, setTextState] = useState("");
   const [tokens, setTokens] = useState<Token[]>([]);
@@ -151,8 +199,8 @@ export function useLibrarianSearch({
   const restUntil = useRef(0);
   /** The word match for words already typed, so a delete turns the wheel back at once (round 2, 3). */
   const cache = useRef(new Map<string, WordsResponse>());
-  /** Whether the latest word match said the query is still open, for the query it answered. */
-  const openFor = useRef({ key: "", open: false });
+  /** What the running call (or the answer on screen) was asked about, as `askKey`. */
+  const askedFor = useRef<string | null>(null);
 
   const stop = useCallback(() => {
     clearTimeout(askTimer.current);
@@ -174,16 +222,14 @@ export function useLibrarianSearch({
   const runAsk = useCallback(
     (need: string, kept: Token[]) => {
       stop();
-      // A pause after a finished common word ("learning ", "how do I ") is the member mid-phrase: the wheel keeps
-      // its books and the Librarian isn't asked about nothing (QC 2026-12-07).
-      const midPhrase =
-        /\s$/.test(need) && openFor.current.open && openFor.current.key === wordsKey(need, kept);
-      if (need.trim().length < MIN_NEED || Date.now() < restUntil.current || midPhrase) {
+      askedFor.current = null;
+      if (need.trim().length < MIN_NEED || Date.now() < restUntil.current) {
         setState((now) => ({ ...now, ...CLEARED, phase: "typing" }));
         return;
       }
       const controller = new AbortController();
       asking.current = controller;
+      askedFor.current = askKey(need, kept);
       const answered = lastAnswer(kept);
       const body: LibrarianRequest = { need: need.trim().slice(0, MAX_NEED), threads: threadIds(kept) };
       if (answered) Object.assign(body, { question: answered.question, reply: answered.reply });
@@ -196,9 +242,9 @@ export function useLibrarianSearch({
           case "words":
             setState((now) => ({ ...now, matched: message.data.book_ids, pending: false }));
             break;
-          case "question":
-            clearTimeout(lookTimer.current);
-            setState((now) => ({ ...now, phase: "question", looking: false, question: message.data }));
+          case "refine":
+            // After the picks and their heading: the books are already up, and stay whatever the member does with it.
+            setState((now) => ({ ...now, question: message.data }));
             break;
           case "pick":
             clearTimeout(lookTimer.current);
@@ -217,10 +263,11 @@ export function useLibrarianSearch({
             break;
           case "done":
             clearTimeout(lookTimer.current);
+            // A call that failed is worth asking again, even about the same words.
+            if (message.data.failed) askedFor.current = null;
             // The decision as it turned out. Picks already shown stay, since each was checked on arrival.
             setState((now) => {
               const settled = { ...now, looking: false };
-              if (message.data.decision === "ask" && now.question) return settled;
               if (now.picks.length) return { ...settled, phase: "answer" };
               return { ...settled, phase: message.data.failed ? "away" : "nothing" };
             });
@@ -231,12 +278,18 @@ export function useLibrarianSearch({
         .catch((failure: unknown) => {
           if (controller.signal.aborted) return;
           clearTimeout(lookTimer.current);
+          askedFor.current = null;
           // Past the hour's Librarian calls the hand still follows the words, and the field says the Librarian is
-          // resting until the limit clears. Anything else (a 503, a dropped connection) is the Librarian away: the
+          // resting until the limit clears. A visitor past the day's searches is offered joining instead, and isn't
+          // asked about again until it clears. Anything else (a 503, a dropped connection) is the Librarian away: the
           // word match stands, never "nothing fits".
           if (failure instanceof StreamError && failure.status === 429) {
             const wait = failure.retryAfter ? failure.retryAfter * 1000 : REST_MS;
             restUntil.current = Date.now() + wait;
+            if (visitor) {
+              setState((now) => ({ ...now, looking: false, phase: "typing", spent: true }));
+              return;
+            }
             clearTimeout(restTimer.current);
             restTimer.current = setTimeout(() => {
               restUntil.current = 0;
@@ -252,7 +305,7 @@ export function useLibrarianSearch({
             setState((now) => (now.phase === "reading" ? { ...now, looking: false, phase: "away" } : now));
         });
     },
-    [ask, stop],
+    [ask, stop, visitor],
   );
 
   const match = useCallback(
@@ -283,10 +336,7 @@ export function useLibrarianSearch({
               };
         });
       const key = wordsKey(need, kept);
-      const remember = (found: WordsResponse) => {
-        openFor.current = { key, open: found.open ?? !/\s$/.test(need) };
-        show(found);
-      };
+      const remember = show;
       const known = cache.current.get(key);
       if (known) {
         remember(known);
@@ -313,10 +363,17 @@ export function useLibrarianSearch({
   /** Re-deal at once, and ask the Librarian once typing pauses. */
   const changed = useCallback(
     (value: string, kept: Token[]) => {
-      stop();
-      setState((now) => ({ ...now, ...CLEARED, phase: "typing" }));
       match(value, kept);
-      if (value.trim().length >= MIN_NEED) askTimer.current = setTimeout(() => runAsk(value, kept), askAfter);
+      // Only spaces, punctuation or capitals changed: the call running (or the answer up) is for this need already.
+      if (askedFor.current !== null && askedFor.current === askKey(value, kept)) {
+        clearTimeout(askTimer.current);
+        return;
+      }
+      stop();
+      askedFor.current = null;
+      setState((now) => ({ ...now, ...CLEARED, phase: "typing" }));
+      const wait = endsOnFiller(value) ? Math.max(askAfter, FILLER_ASK_MS) : askAfter;
+      if (value.trim().length >= MIN_NEED) askTimer.current = setTimeout(() => runAsk(value, kept), wait);
     },
     [match, runAsk, stop, askAfter],
   );
@@ -344,7 +401,8 @@ export function useLibrarianSearch({
     [changed, text, tokens],
   );
 
-  /** The member's answer to the question: it folds into a token, and the Librarian answers with it. */
+  /** The member's answer to the refine question: it folds into a token, and the Librarian answers again with it,
+   *  never asking a second time. */
   const answer = useCallback(
     (given: Answer) => {
       const question = state.question;
@@ -365,11 +423,10 @@ export function useLibrarianSearch({
     [match, runAsk, state.question, text, tokens],
   );
 
-  /** Esc on the question: the panel closes and the text stays. */
+  /** The refine panel's × or Esc: it closes, and the books and their reasons stay. */
   const dismissQuestion = useCallback(() => {
-    stop();
-    setState((now) => ({ ...now, phase: "typing", question: null }));
-  }, [stop]);
+    setState((now) => ({ ...now, question: null }));
+  }, []);
 
   /** A token's ×: it comes out again, and the Librarian looks again without it. */
   const removeToken = useCallback(
@@ -396,8 +453,9 @@ export function useLibrarianSearch({
     setTextState("");
     setTokens([]);
     // The limit outlasts a fresh start.
-    setState({ ...START, resting: Date.now() < restUntil.current });
-  }, [stop]);
+    const limited = Date.now() < restUntil.current;
+    setState({ ...START, resting: limited && !visitor, spent: limited && visitor });
+  }, [stop, visitor]);
 
   return { text, setText, submit, tokens, addThread, answer, dismissQuestion, removeToken, reset, ...state };
 }

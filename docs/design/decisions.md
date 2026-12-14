@@ -2,6 +2,16 @@
 
 Decisions Josef has made about Trove's look and feel. Newest first.
 
+## 2026-12-13: with no book to pick, the Librarian is reading in the pick band (canvas page "Open library", board PickEmpty, A; approved by Josef)
+
+- When no other member's book can be checked out, the pick band keeps its height and rays, with the Librarian's spectacles where the book would be and the line "I’m reading the newest books on the shelf. My next pick will be waiting here." There is no button. On a phone the band hugs its words, with the spectacles small at the top right.
+- The short band (B) was set aside. Recommending an unjoined author's book instead (C) was not approved: the Librarian recommends only books that can be checked out (12-07).
+
+## 2026-12-13: a cover name gets a label only where a letter loses its edge or a shape runs through it, and the name is a calmer byline (canvas page "The book", board CoverNamesTune, rounds 1 and 2; approved by Josef)
+
+- A label shows where the paint around a letter is within 1.5:1 of the ink over more than 22% of the two worst letters' edges, or where a shape runs through a letter (its ring's L* spread 10 or more, over 17% within 2:1 of the ink). A gentle tonal sky never earns one (Josef: "a few unnecessary name background blocks"), and threads, petals and surf keep theirs. Labels on the test covers went from 31 to 18. Blossom (Desai) and sea cliffs (Al-Sayed) stay without one, "as is".
+- The name is smaller and sits lower: 12px instead of 13, still 700, tracking .13em, 12px under the title, and an even margin inside the label (Josef: "the balance is still not right").
+
 ## 2026-12-10: top-bar tabs, polished (board NavTabs)
 
 Josef asked for the tabs to be less cheap; after three rounds of new styles were turned down ("too radical, just polish
@@ -2219,3 +2229,9 @@ from the app completely, instead being replaced by all these watercolor designs"
 from the live canvas as `docs/design/art/watercolor/set-2` (covers 472 x 688, title pages 1140 x 1368, manifest with
 cover and page inks). Set 1's ten keep their keys. Each retired strata design maps to its own watercolour repainting
 so members who chose one keep the same picture. The animations session makes the clips for all 35, async.
+
+## 2026-12-14: visitors search with the real Librarian, a few times a day (Josef)
+
+- **Signed out, search is the member's,** with 3 finished Librarian answers a day per browser, then the visitor's
+  line and Join (SearchVisitorA) for the next search. Guards on the bill: 10 a day per address, 300 across the site.
+  Reverses 2026-12-06's "search needs an account". Details in smart-search.md, "Visitors".

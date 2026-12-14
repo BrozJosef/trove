@@ -3,7 +3,8 @@
 Josef chose the **Leaning Shelf with One Question** (ideas 1 and 2 of the search study, 2026-12-06). A member
 types a need. The shelf reacts at once to a word match. Then the Librarian either answers, and up to three books,
 best first, lean out, each with a sentence from its chapter and its own line on why, or asks one question whose choices come from the
-shelf. It can also say plainly that nothing fits. All search needs sign-in, including for members without a book.
+shelf. It can also say plainly that nothing fits. Members search without a book of their own, and since 2026-12-14 visitors
+search too, a few Librarian answers a day (see "Visitors").
 
 **Two stages (Josef, 2026-12-07).** The AI does only two things: it picks the best books (up to three since 2026-12-09) and says why. Every
 other result is the word match's, over each chapter's own text, its search concepts and its catalogue tags, with no
@@ -49,12 +50,13 @@ the screens are in docs/design/system.md, "Build handoff: Librarian search"). Co
   15 s.
 - **Stage two, one call decides.** Haiku 5.5 gets the shortlist as one block (book ids, titles, chapter titles,
   each chapter's sentences numbered) and the need after it, with the word match's best sentences as a lead. Its structured reply is streamed in this
-  field order: `decision` (answer, ask or nothing), then the `question` and `options` or the `picks`, then a
-  one-line `heading`. Thinking is off and effort is low.
+  field order: `decision` (answer or nothing), then the `picks`, then a one-line `heading`, and last a `refine`
+  block: for a vague need only, one question whose options tell the books apart (Josef, 2026-12-10: books first,
+  one call; it used to ask *instead of* answering). Thinking is off and effort is low.
 - **Read as it streams.** The server reads each field the moment its closing quote or bracket arrives:
   - The decision goes out first.
   - Each pick goes out as soon as it is complete and checked, while the model is still writing the next one.
-  - The heading comes last, so the first pick doesn't wait for it.
+  - The heading follows, and the refine question after it, so the first pick waits for neither.
 - **Only strong picks.** Each pick rates its own fit, and code shows an exact fit at once, a close one only
   when nothing exact came, and a stretch never (see "How precision went from 70% to about 100%").
 - **Grounded, checked in code.** A pick names a chapter and a sentence by number, and the quote shown is
@@ -221,12 +223,12 @@ for a choose-any question. Server-sent events, in this order. Every `data` is JS
 
 ```
 event: words      {"type": "words", "book_ids": […]}                       at once: the same hand /words deals
-event: decision   {"type": "decision", "decision": "answer"|"ask"|"nothing"}    ~1.2 s
-event: question   {"type": "question", "question", "kind": "choose"|"scale"|"any", "need_token",
-                   "options": [{"label", "token", "book_ids"}]}           ask only
+event: decision   {"type": "decision", "decision": "answer"|"nothing"}     ~1.2 s
 event: pick       {"type": "pick", "book_id", "chapter_id", "chapter_title", "sentence", "why"}
                                                                            answer only, usually 1, at most 3
 event: heading    {"type": "heading", "heading"}                           answer or nothing
+event: refine     {"type": "refine", "question", "kind": "choose"|"scale"|"any", "need_token",
+                   "options": [{"label", "token", "book_ids"}]}           a vague need's answer only, rare
 event: try        {"type": "try", "words": ["grant writing", …]}           nothing only, when there are any
 event: done       {"type": "done", "decision"}                             the decision as it turned out
 ```
@@ -237,8 +239,13 @@ event: done       {"type": "done", "decision"}                             the d
   "Something else"); `scale` 2 to 5 in order; `any` 2 to 5, which may share books.
 - **Tokens fit the field.** `token` and `need_token` are at most 24 characters. A missing or long one is
   replaced by the label's first words that fit.
-- **A question that doesn't hold** (fewer than 2 options left after the checks) is never shown. The server
-  asks again, answer only, and sends a second `decision`. So trust `done`, not the first `decision`.
+- **A question that doesn't hold** (fewer than 2 options left after the checks) is simply not sent: the books
+  stand alone. Nor is one beside fewer than 4 books on screen, counting the verified picks and the word match's row
+  (the router's hand, the same `words` event the client shows) each once, or one whose answers all lead to the same
+  books (Josef, 2026-12-11). The server decides, since it knows both lists; the client shows any refine it gets.
+  There is no second call. The member's reply to a refine question is a new search with `question`
+  and `reply`, which never refines again. The client shows the question beside the books and closes it (its × or
+  Esc) without touching them.
 - **`try`**: up to 3 nearby searches, each at most 24 characters, kept only when the word match finds a
   book for it.
 - **Trust `done`.** An answer whose picks all fail the checks ends as "nothing". Picks that already leaned
@@ -299,7 +306,7 @@ Librarian has been asked and hasn't answered. Neither lasts past the thing it sh
 | Nothing fits | the Librarian's own "nothing" | looking along the floor, then listening over the nearby searches |
 | Away | the call failed, broke or ran out of time; or `/status` says away | dozing (rest) at the field's end |
 | Resting | past the hour's calls (429) | an ask in flight stops writing and listens; after an answer the best comes up as on Esc |
-| Visitor | signed out | browsing the wheel until the first key, then a nod and listening; never asks |
+| Visitor, searches spent | signed out, past the day's searches (429) | browsing the wheel until the first key, then a nod and listening; never asks |
 
 A key, a chip added or taken out, or the field emptied stops the ask in flight; its late events are dropped, so a
 stale answer can't bring a book up or start the writing again. An answer folding into the field is the question's
@@ -567,3 +574,26 @@ searches that found nothing.
   character, that a good reference librarian asks the one question rather than guess: it then asked 5 times in 8, and 4 of the questions held. A choice's
   label may use its books' search concepts as well as their words, since labels are in the member's voice ("I never
   found what I wanted to study") and concepts say things that way; before, a third of offered choices were dropped.
+
+## Visitors (Josef, 2026-12-14)
+
+Signed out, search is the member's: the word match on every key and the real Librarian on Enter or a pause. It
+reverses 2026-12-06, when search needed an account and the field opened a Join panel. Checking a book out still needs
+an account.
+
+- **A search is one finished Librarian answer,** counted as members' calls are: only a fresh call that reaches `done`.
+  `GET /discovery/words`, a cached answer, a name, a call dropped at the next key, a failed call and the rerun after
+  a refine question are free.
+- **Three a day per browser** (`visitor_searches_per_day`), its day starting at its first search. The browser is a
+  signed visitor cookie (`trove_visitor`: HttpOnly, SameSite=Lax, Secure over https, signed with
+  `EMAIL_LINK_SECRET`), set by the first `/discovery/librarian` answer. The count is the server's
+  (`visitor_searches`, discovery's, a TTL index on `expires_at`); the client only ever hears 429.
+- **Guards on the bill,** whatever the cookie says: `visitor_searches_per_address` (10; clearing cookies makes a new
+  browser, not a new address) and `visitor_searches_site` (300). Both count every finished fresh visitor call, refine
+  reruns too. The address is `client_address`'s, the one the attempt limits use: the `TRUSTED_PROXY_HOPS`-th entry
+  from the right of X-Forwarded-For (1 on Render), since a caller can write anything on its left. Only a digest of
+  it is stored.
+- **Past any of them,** `/discovery/librarian` answers 429 before the stream; a cached answer still streams. The
+  books of the last answer stay on screen. The next search that would ask is the visitor's line and Join
+  (`VisitorWheel`, board SearchVisitorA), and Join or Enter carries the words typed into joining.
+- **The settings** are in `api/trove/discovery/search.yaml`, beside `librarian_calls_per_hour`.

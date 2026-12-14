@@ -9,8 +9,11 @@ import "./LegalLinks.css";
 export function JoinAgreement() {
   return (
     <p className="legal-agree">
-      By joining you agree to the <Link to="/terms">Terms of Use</Link> and the{" "}
-      <Link to="/privacy">Privacy Policy</Link>.
+      {/* One inline run, so a highlight can hug its lines (Auth.css). */}
+      <span>
+        By joining you agree to the <Link to="/terms">Terms of Use</Link> and the{" "}
+        <Link to="/privacy">Privacy Policy</Link>.
+      </span>
     </p>
   );
 }
