@@ -7,6 +7,13 @@ import { inDays, lending, meeting, message, reading, thread } from "./fixtures";
 import { fakeApi } from "./testApi";
 
 const api = vi.hoisted(() => ({}) as ReturnType<typeof import("./testApi").fakeApi>);
+/** A Wednesday morning, set before the fixtures read the clock: free time two days out is then in the week the grid
+ *  opens on, and that week still has afternoons left. On the real clock both fail from Saturday to Sunday night. */
+const CLOCK = vi.hoisted(() => {
+  const at = new Date(2026, 11, 9, 10, 0);
+  vi.setSystemTime(at);
+  return at;
+});
 vi.mock("../../api/client", () => ({ api }));
 vi.mock("../auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u-bea", full_name: "Bea Okonkwo", email: "bea@example.org" } }),
@@ -51,6 +58,8 @@ function open(id = "c1") {
 }
 
 beforeEach(() => {
+  // Again each time: a test that goes back to real timers takes the clock with it.
+  vi.setSystemTime(CLOCK);
   forgetDesigns();
 });
 
@@ -433,6 +442,31 @@ describe("the author's checkout", () => {
         body: { stretches: [{ start: new Date(start).toISOString(), end }] },
       }),
     );
+  });
+
+  it("on a weekend, opens the yes on the week of her free time, not the one that's ending", async () => {
+    vi.setSystemTime(new Date(2026, 11, 12, 12, 0)); // Saturday noon
+    setUp({ lending: [lending()] }, thread([], { can_write: false }));
+    const start = new Date(2026, 11, 15, 14, 0); // Tuesday of the next week
+    const end = new Date(start.getTime() + 3_600_000);
+    api.routes.GET["/meetings/free-time"] = {
+      data: [{ start: start.toISOString(), end: end.toISOString() }],
+    };
+    open("c2");
+    await screen.findByRole("button", { name: "Say yes and send these" });
+    await waitFor(() => expect(screen.getAllByRole("button", { pressed: true })).toHaveLength(2));
+    expect(screen.getByRole("button", { name: /December 15, 2:00 PM$/ }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+  });
+
+  it("on a Sunday evening with no free time yet, opens the yes on the week ahead", async () => {
+    vi.setSystemTime(new Date(2026, 11, 13, 19, 0));
+    setUp({ lending: [lending()] }, thread([], { can_write: false }));
+    open("c2");
+    await screen.findByRole("button", { name: "Say yes and send these" });
+    expect(screen.getByRole("button", { name: /December 14, 2:00 PM$/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /December 13,/ })).toBeNull();
   });
 
   it("declines after asking once", async () => {

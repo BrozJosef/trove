@@ -293,11 +293,19 @@ async def test_the_backfill_saves_each_book_as_it_goes_and_missing_picks_up_the_
     await database.books.insert_many(books)
     called = []
     stop_on_call = [3]
+    others_saved = asyncio.Event()
+    save_catalogue = tagging.save_catalogue
+
+    async def save_and_count(database, book, documents):
+        await save_catalogue(database, book, documents)
+        if await database.catalogue.count_documents({}) >= len(books) - 1:
+            others_saved.set()
 
     async def tag_book(claude, book):
         called.append(book["_id"])
         if len(called) in stop_on_call:
-            await asyncio.sleep(0.05)  # The others finish first; then the run stops.
+            # The run stops only once the others are saved, however long the database takes.
+            await asyncio.wait_for(others_saved.wait(), timeout=30)
             raise RuntimeError("the run stopped here")
         return tagging.Tagged(chapters=[], dropped=tagging.Dropped())
 
@@ -314,6 +322,7 @@ async def test_the_backfill_saves_each_book_as_it_goes_and_missing_picks_up_the_
     monkeypatch.setattr(tag_books, "connect", lambda uri: Client())
     monkeypatch.setattr(tag_books, "_claude", lambda: object())
     monkeypatch.setattr(tagging, "tag_book", tag_book)
+    monkeypatch.setattr(tagging, "save_catalogue", save_and_count)
     # Every saved book leaves one catalogue document here, so what was saved can be counted.
     monkeypatch.setattr(
         tagging,
