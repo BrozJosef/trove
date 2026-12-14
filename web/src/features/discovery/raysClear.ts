@@ -11,7 +11,7 @@ export function useRaysClearOfWords(feature: RefObject<HTMLElement | null>, cont
   // biome-ignore lint/correctness/useExhaustiveDependencies: measure again whenever the words change
   useLayoutEffect(() => {
     const hero = feature.current;
-    const book = hero?.querySelector(".feature-book");
+    const book = hero?.querySelector(".feature-book, .feature-empty-art");
     // Without layout (a test's DOM) there is nothing to measure; the CSS keeps its widest-words fallback.
     if (!hero || !book || typeof Range.prototype.getClientRects !== "function") return;
     const measure = () => {

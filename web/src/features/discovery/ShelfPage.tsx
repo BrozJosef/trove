@@ -25,6 +25,7 @@ import { useThemeShelves } from "./useThemeShelves";
 import { WishlistShelf } from "./WishlistShelf";
 import "./ShelfPage.css";
 import { usePageTitle } from "../../ui/usePageTitle";
+import { ReadingMark } from "./ReadingMark";
 import { useRecommendation } from "./useRecommendation";
 
 /** How long the hero may wait in quiet paper before it says the Librarian is looking: past the usual answer. */
@@ -46,19 +47,23 @@ function useLate(on: boolean, ms: number): boolean {
 function pickPromotion(failed: boolean, busy: boolean) {
   if (busy)
     return {
+      empty: false,
       title: "The library is busy",
       reason: "Try again in a minute.",
       action: "Try again",
     };
   return failed
     ? {
+        empty: false,
         title: "The Librarian is still looking",
         reason: "Your shelves are ready while the Librarian tries again.",
         action: "Try again",
       }
     : {
+        // No book can be checked out: the band has the Librarian reading in the book's place.
+        empty: true,
         title: "The next story is coming",
-        reason: "The Librarian will leave a pick here when the first book is on the shelf.",
+        reason: "I’m reading the newest books on the shelf. My next pick will be waiting here.",
         action: null,
       };
 }
@@ -313,6 +318,7 @@ export function ShelfPage() {
   const promotion = tooBusy
     ? pickPromotion(true, true)
     : pickPromotion(Boolean(picked.error || (shelved && librarian.error)), picked.busy);
+  const empty = !featured && !waiting && promotion.empty;
   // The title, cover, line and button fade in only when they follow the looking row, not on a plain page load.
   const lookedFirst = useRef(false);
   if (looking) lookedFirst.current = true;
@@ -329,7 +335,7 @@ export function ShelfPage() {
   const heroShown = useRef(false);
   if (heroKnown) heroShown.current = true;
   const hero = useRef<HTMLElement>(null);
-  useRaysClearOfWords(hero, `${featured?.id}|${featured?.title}|${line}|${narrow}|${heroKnown}`);
+  useRaysClearOfWords(hero, `${featured?.id}|${featured?.title}|${line}|${narrow}|${heroKnown}|${empty}`);
 
   function bounds(element: HTMLElement): BookOrigin {
     const { x, y, width, height } = element.getBoundingClientRect();
@@ -459,7 +465,7 @@ export function ShelfPage() {
             reason and the button run the full width under both. */}
         <section
           ref={hero}
-          className="feature dark"
+          className={empty ? "feature feature-empty dark" : "feature dark"}
           aria-labelledby={quiet ? undefined : looking ? "feature-mark-words" : "feature-title"}
           aria-busy={(picking ? !heroKnown : shelved && librarian.busy) || undefined}
           data-arriving={arriving || undefined}
@@ -524,6 +530,16 @@ export function ShelfPage() {
             )}
           </div>
           {!looking && !quiet && <p className="voice feature-reason">{line}</p>}
+          {empty && (
+            <>
+              <div className="feature-rays" aria-hidden="true">
+                <div className="burst" />
+              </div>
+              <div className="feature-empty-art">
+                <ReadingMark />
+              </div>
+            </>
+          )}
           <div className="feature-action">
             {featured && (
               <Button
