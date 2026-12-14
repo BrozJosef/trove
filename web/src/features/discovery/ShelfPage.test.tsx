@@ -733,6 +733,19 @@ describe("D1 shelf and reader", () => {
     expect(screen.queryByRole("heading", { name: changingCourse.title, level: 1 })).toBeNull();
     expect(screen.queryByText("You both began again.")).toBeNull();
   });
+  it("features a pick no one can check out as a book to open, while no book can be (Josef, 2026-12-14)", async () => {
+    answering({
+      "/discovery/pick": {
+        book: { ...changingCourse, unclaimed: true, can_check_out: false },
+        quote: "Soil remembers.",
+        chapter_title: null,
+      },
+    });
+    renderShelf();
+    expect(await screen.findByRole("heading", { name: changingCourse.title, level: 1 })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open the book" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ask to check out" })).toBeNull();
+  });
   it("never recommends a member's own book, even when it arrives after the pick (QC 2026-12-07)", async () => {
     // Every look at /books/me waits until after the pick has come.
     const waiting: ((value: unknown) => void)[] = [];

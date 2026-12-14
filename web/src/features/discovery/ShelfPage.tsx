@@ -302,10 +302,7 @@ export function ShelfPage() {
   usePageTitle(bookId && selected?.card?.id === bookId ? selected.card.title : "Shelf");
   // Never the member's own book: it is in the block under the band. The server already gives its author the week's
   // runner-up; this holds the line if an old answer slips through.
-  const general =
-    picking && picked.pick?.book && picked.pick.book.id !== ownBookId && picked.pick.book.can_check_out
-      ? picked.pick
-      : null;
+  const general = picking && picked.pick?.book && picked.pick.book.id !== ownBookId ? picked.pick : null;
   const featured = recommendation?.book ?? general?.book ?? undefined;
   // Too many requests, with no book to feature: the hero alone says so, with one Try again for the whole page, and
   // the shelves hold no second message (QC 2026-12-06).
@@ -561,7 +558,8 @@ export function ShelfPage() {
                     : openHero(featured)
                 }
               >
-                Ask to check out
+                {/* While no book can be checked out, the pick is a partner book to read (Josef, 2026-12-14). */}
+                {featured.can_check_out ? "Ask to check out" : "Open the book"}
               </Button>
             )}
             {!featured && !quiet && promotion.action && (

@@ -616,6 +616,25 @@ async def test_it_is_never_the_weekly_pick(client, database, seeded):
     assert (await librarians_pick(database, reader_id=maya_id)).book is None
 
 
+async def test_it_stands_in_as_the_pick_while_no_book_can_be_checked_out(client, database, seeded):
+    # A library of only partner books still has a pick, to read (Josef, 2026-12-14), until a member's book is up.
+    from trove.discovery.service import week_of
+
+    week = week_of(discovery_now())
+    client.cookies.clear()
+    pick = (await client.get("/discovery/pick")).json()
+    assert pick["book"]["id"] == BOOK_ID and pick["book"]["can_check_out"] is False and pick["quote"]
+    assert (await database.weekly_picks.find_one({"_id": week}))["stand_in"] is True
+    maya_id, _ = await member(client, database, "Maya")
+    await database.books.update_one(
+        {"author_id": maya_id},
+        {"$set": {"chapters.0.text": "Short. Pick the lab for the people, not the project."}},
+    )
+    client.cookies.clear()
+    pick = (await client.get("/discovery/pick")).json()
+    assert pick["book"]["id"] == (await database.books.find_one({"author_id": maya_id}))["_id"]
+
+
 def discovery_now():
     from datetime import UTC, datetime
 
