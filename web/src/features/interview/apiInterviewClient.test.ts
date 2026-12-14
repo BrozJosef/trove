@@ -60,6 +60,35 @@ describe("apiInterviewClient", () => {
     expect(state?.stage === "asking" && state.questionNumber).toBe(12);
   });
 
+  describe("saving the member's own book", () => {
+    it("sends one save at a time, and a failed one doesn't hold up the next", async () => {
+      let fail: (reason: Error) => void = () => undefined;
+      const patch = vi
+        .spyOn(api, "PATCH")
+        .mockReturnValueOnce(
+          new Promise((_, reject) => {
+            fail = reject;
+          }) as never,
+        )
+        .mockResolvedValue({
+          data: undefined,
+          error: { detail: "Contact details." },
+          response: new Response(null, { status: 422 }),
+        } as never);
+      const first = apiInterviewClient.editBook({ title: "A" });
+      const second = apiInterviewClient.editChapter("c0", { title: "B" });
+      const failures = Promise.all([
+        expect(first).rejects.toThrow(/couldn’t reach Trove/),
+        expect(second).rejects.toThrow("Contact details."),
+      ]);
+      await Promise.resolve();
+      expect(patch).toHaveBeenCalledTimes(1);
+      fail(new TypeError("Failed to fetch"));
+      await failures;
+      expect(patch).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe("a 503", () => {
     const notSetUp = {
       data: undefined,

@@ -1,5 +1,5 @@
 import { api } from "../../api/client";
-import { errorMessage, isAway, retryAfterMs } from "../../api/errors";
+import { errorMessage, isAway, NO_CONNECTION, retryAfterMs } from "../../api/errors";
 import type { components } from "../../api/schema";
 import {
   AwayError,
@@ -93,6 +93,25 @@ function unwrap<T>({ data, error, response }: Result<T>): T {
 function ended({ error, response }: Result<unknown>) {
   if (response?.ok) return;
   throw new InterviewError(errorMessage(error), response?.status === 502, response?.status === 409);
+}
+
+// The member's own saves to their book, one at a time, so two fields never write over each other and an older reply
+// never lands after a newer one.
+let bookSaves: Promise<unknown> = Promise.resolve();
+
+function inTurn<T>(send: () => Promise<Result<T>>): Promise<T> {
+  const saved = bookSaves.then(async () => {
+    let result: Result<T>;
+    try {
+      result = await send();
+    } catch {
+      // No answer at all: said as that, not as the browser's own words.
+      throw new InterviewError(NO_CONNECTION.detail, true);
+    }
+    return unwrap(result);
+  });
+  bookSaves = saved.catch(() => undefined);
+  return saved;
 }
 
 // Sent back with an answer or a skip, so a resend can't land on a question the member never saw.
@@ -456,11 +475,11 @@ export const apiInterviewClient: InterviewClient = {
       ...(askMeAbout ? { ask_me_about: askMeAbout } : {}),
       design: edit.design as BookEditBody["design"],
     };
-    return toMyBook(unwrap(await api.PATCH("/books/me", { body })));
+    return toMyBook(await inTurn(() => api.PATCH("/books/me", { body })));
   },
   async editChapter(chapterId, edit) {
     const params = { path: { chapter_id: chapterId } };
-    return toMyBook(unwrap(await api.PATCH("/books/me/chapters/{chapter_id}", { params, body: edit })));
+    return toMyBook(await inTurn(() => api.PATCH("/books/me/chapters/{chapter_id}", { params, body: edit })));
   },
   async takeOffShelf() {
     return toMyBook(unwrap(await api.POST("/books/me/take-down")));
