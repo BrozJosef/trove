@@ -2708,3 +2708,9 @@ Marks everything the Librarian says, so its words never read as the member's or 
 - Replaces the thin pen nib used on the search boards before.
 - The inline glyph is the filled outline with its viewBox cut to the true bounds (`spec.py` in the board scripts), set
   at .62em and centred on the first line of the text beside it.
+
+### A highlight under small lines on the dots (Josef, 2026-12-13, Trove UI Fixes; built: `web/src/features/auth/Auth.css`)
+
+The small grey lines of Join that can sit on the floor's dot gradient (the password hint and the line under Create
+account) get a tight `--white` band that hugs the words, `--s-1` at the sides, repeated on each wrapped line. It is a
+highlight, not a box: no border, no radius, no shadow.
