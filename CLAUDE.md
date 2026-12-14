@@ -1,8 +1,8 @@
 # Trove
 
-Trove is a professional networking web app for CWRU students and alumni. Every member is the
-**author of the book they haven't written yet**: an AI interview finds what they know that
-others don't, and turns it into a book (a title and chapters). Other members browse books and
+Trove is a professional networking web app for CWRU students and alumni. Members meet the people
+who have lived what they're going through: **"Your next chapter, from someone who lived it."** An AI
+interview finds what each member knows that others don't, and turns it into a book (a title and chapters). Other members browse books and
 check one out, which means a short video call with its author. The full product plan is
 [docs/trove.md](docs/trove.md). Read the relevant section before building anything.
 

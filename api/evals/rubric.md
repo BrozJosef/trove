@@ -4,8 +4,8 @@ For a person judging a Trove book and the interview behind it. Judge it the way 
 would: plain, specific, confident, curious, never hyped. The bar is the contents page of a good business or
 science book. These are real professionals and students; a book that merely flatters them or sounds nice fails.
 
-What the product is: every member of a university network is the author of a book they haven't written. An AI
-interview finds what they know that others don't. The book is a title, a short back cover and 3-5 chapter
+What the product is: members of a university network meet the people who have lived what they're going
+through. An AI interview finds what each member knows that others don't. The book is a title, a short back cover and 3-5 chapter
 summaries. A reader who likes it books a 30-minute video call with the author. So each chapter is really a
 conversation worth having. Everything in the book must trace to the member's own answers.
 
