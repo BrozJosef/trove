@@ -7,6 +7,13 @@ import { inDays, lending, meeting, message, reading, thread } from "./fixtures";
 import { fakeApi } from "./testApi";
 
 const api = vi.hoisted(() => ({}) as ReturnType<typeof import("./testApi").fakeApi>);
+/** A Wednesday morning, set before the fixtures read the clock: free time two days out is then in the week the grid
+ *  opens on, and that week still has afternoons left. On the real clock both fail from Saturday to Sunday night. */
+const CLOCK = vi.hoisted(() => {
+  const at = new Date(2026, 11, 9, 10, 0);
+  vi.setSystemTime(at);
+  return at;
+});
 vi.mock("../../api/client", () => ({ api }));
 vi.mock("../auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u-bea", full_name: "Bea Okonkwo", email: "bea@example.org" } }),
@@ -51,6 +58,8 @@ function open(id = "c1") {
 }
 
 beforeEach(() => {
+  // Again each time: a test that goes back to real timers takes the clock with it.
+  vi.setSystemTime(CLOCK);
   forgetDesigns();
 });
 
