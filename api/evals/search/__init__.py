@@ -201,13 +201,14 @@ def _picks(result: dict, by_id: dict) -> list[tuple[str, str]]:
 
 
 def _expected_decision(case: dict) -> str | None:
+    """What the search should end in: "nothing", "answer", or "refine" (books first, then one question)."""
     if case["kind"] == "none":
         return "nothing"
     if case["kind"] in ("near", "name"):
         return "answer"
     if case.get("ask") == "may":
         return None
-    return "ask" if case["kind"] == "vague" else "answer"
+    return "refine" if case["kind"] == "vague" else "answer"
 
 
 def _median(values: list[float]) -> str:
@@ -221,7 +222,7 @@ def _p90(values: list[float]) -> str:
 async def run_ask(
     books: list[dict], only: list[str], all_cases: list[dict] = CASES, index: instant.Index | None = None
 ) -> tuple[list[str], list[str], list[str]]:
-    """The Librarian on every case: one search, and on a question, a second with its first choice. A name is
+    """The Librarian on every case: one search, and on a refine question, a second with its first choice. A name is
     answered in code, with no call."""
     claude = ask.on_ask_model(get_claude())
     since = datetime.now(UTC).isoformat()
@@ -229,9 +230,11 @@ async def run_ask(
     lines = ["## The Librarian, case by case", ""]
     tally = {"decision": [0, 0], "found": [0, 0], "after_reply": [0, 0], "precise": [0, 0], "nothing": [0, 0]}
     tally |= {"near": [0, 0], "names": [0, 0], "unpadded": [0, 0], "first": [0, 0]}
+    # Refining is for vague needs only: how often it comes on the rest, and on vague ones, the books before it.
+    tally |= {"refined": [0, 0], "unrefined": [0, 0], "vague_first": [0, 0]}
     missed_musts: list[str] = []
     first_pick, decided, asked_at, totals, unverified, rejected, calls = [], [], [], [], 0, 0, 0
-    failed = emptied = unheld = 0
+    failed = emptied = 0
     # The first call writes the shelf to the cache; it's timed apart from the rest.
     warm = await _search(claude, books, "a warm-up need about starting something", index)
     calls += 1
@@ -246,29 +249,36 @@ async def run_ask(
         failed += events[-1]["failed"]
         first = next(e["decision"] for e in events if e["type"] in ("decision", "done"))
         emptied += first != "nothing" and decision == "nothing"
-        # A question that didn't hold up against the shelf is asked again for an answer: a second call.
-        retried = first == "ask" and sum(e["type"] == "decision" for e in events) > 1
-        unheld += retried
         # A first "nothing" looks next door with a second call.
-        looked_next_door = first == "nothing" or (retried and decision == "nothing")
-        calls += retried + looked_next_door
+        calls += first == "nothing"
         decided.append(result["seconds"].get("decision", result["seconds"]["done"]))
         totals.append(result["seconds"]["done"])
         if "pick" in result["seconds"]:
             first_pick.append(result["seconds"]["pick"])
+        question = next((e for e in events if e["type"] == "refine"), None)
+        ended = "refine" if question else decision
         expected = _expected_decision(case)
         if expected:
             tally["decision"][1] += 1
-            tally["decision"][0] += decision == expected
-        lines.append(f"**{case['query']}** ({case['kind']}): {decision}, {result['seconds']['done']:.1f}s")
+            tally["decision"][0] += ended == expected
+        if case["kind"] not in ("vague", "none", "name"):
+            tally["unrefined"][1] += 1
+            tally["unrefined"][0] += not question
+        if case["kind"] == "vague":
+            tally["refined"][1] += 1
+            tally["refined"][0] += bool(question)
+        lines.append(f"**{case['query']}** ({case['kind']}): {ended}, {result['seconds']['done']:.1f}s")
         picks = _picks(result, by_id)
-        question = next((e for e in events if e["type"] == "question"), None)
+        if case["kind"] == "vague":
+            # Books first: before any reply, the picks already hold an expected chapter.
+            tally["vague_first"][1] += 1
+            tally["vague_first"][0] += _found(case, picks, 3)
         promised: set[str] = set()
         if question:
-            asked_at.append(result["seconds"]["question"])
+            asked_at.append(result["seconds"]["refine"])
             labels = " / ".join(f"{o['label']} ({o['token']})" for o in question["options"])
             lines.append(
-                f"- asks ({question['kind']}, “{question['need_token']}”): {question['question']} [{labels}]"
+                f"- refines ({question['kind']}, “{question['need_token']}”): {question['question']} [{labels}]"
             )
             choice = question["options"][0]["label"]
             # The choice promised these books, so after it they are a fair answer too.
@@ -354,7 +364,10 @@ async def run_ask(
         "",
         "| measure | score |",
         "|---|---|",
-        f"| asks on vague needs, answers clear ones, nothing on none | {'/'.join(map(str, tally['decision']))} |",
+        f"| refines vague needs, answers clear ones, nothing on none | {'/'.join(map(str, tally['decision']))} |",
+        f"| clear needs: no refine question | {'/'.join(map(str, tally['unrefined']))} |",
+        f"| vague needs: a refine question | {'/'.join(map(str, tally['refined']))} |",
+        f"| vague needs, books first: an expected chapter before any reply | {'/'.join(map(str, tally['vague_first']))} |",
         f"| clear needs: an expected chapter in the picks | {'/'.join(map(str, tally['found']))} |",
         f"| vague needs, after one reply: an expected chapter | {'/'.join(map(str, tally['after_reply']))} |",
         f"| pick precision: picks that are an expected or fair chapter | {'/'.join(map(str, tally['precise']))} |",
@@ -366,14 +379,14 @@ async def run_ask(
         f"| **must-pass cases missed** | {', '.join(missed_musts) or 'none'} |",
         f"| unverified quotes shown | {unverified} |",
         "",
-        f"Time to the decision: median {_median(decided)}, p90 {_p90(decided)}. To the question: median "
+        f"Time to the decision: median {_median(decided)}, p90 {_p90(decided)}. To the refine question: median "
         f"{_median(asked_at)}.",
         f"Time to the first verified pick: median {_median(first_pick)}, p90 {_p90(first_pick)}, slowest "
         f"{max(first_pick, default=0):.2f}s. Whole answer: median {_median(totals)}, p90 {_p90(totals)}.",
         f"Cold first call (writes the shelf to the cache): {warm['seconds']['done']:.2f}s.",
         f"Calls: {calls}, ${spent:.4f} by the ledger (${spent / max(calls, 1):.5f} a call). Picks and choices "
         f"dropped by the checks: {rejected}. Failed calls: {failed}. Decisions the checks turned into nothing: "
-        f"{emptied}. Questions that didn't hold and were answered instead: {unheld}.",
+        f"{emptied}.",
         "",
     ]
     return summary, lines, missed_musts

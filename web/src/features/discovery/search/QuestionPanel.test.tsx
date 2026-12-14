@@ -8,7 +8,7 @@ const options = [
   { label: "Staying", token: "Staying", book_ids: ["b", "c"] },
   { label: "Leaving", token: "Leaving", book_ids: ["c"] },
 ];
-const asked = { type: "question", need_token: "pre-med" } as const;
+const asked = { type: "refine", need_token: "pre-med" } as const;
 
 function show(question: Question) {
   const onAnswer = vi.fn();
@@ -29,7 +29,8 @@ describe("shortLabel", () => {
 describe("QuestionPanel", () => {
   it("answers with a row's books, by click or by its number key", () => {
     const { onAnswer } = show({ question: "Which part?", kind: "choose", options, ...asked });
-    expect(screen.getByRole("region", { name: "Which part?" })).toBe(document.activeElement);
+    // The focus stays where it was (the book up top and its Open): the number keys work from anywhere.
+    expect(screen.getByRole("region", { name: "Which part?" })).not.toBe(document.activeElement);
     fireEvent.click(screen.getByRole("button", { name: /Staying/ }));
     expect(onAnswer).toHaveBeenLastCalledWith({
       reply: "Staying",
@@ -44,6 +45,14 @@ describe("QuestionPanel", () => {
       short: "Getting in",
       bookIds: ["a"],
     });
+  });
+
+  it("closes by its × or Esc, answering nothing (the books it refines stay up)", () => {
+    const { onAnswer, onDismiss } = show({ question: "Which part?", kind: "choose", options, ...asked });
+    fireEvent.click(screen.getByRole("button", { name: "Close the question" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+    expect(onAnswer).not.toHaveBeenCalled();
   });
 
   it("turns Something else into a field whose answer brings no books forward", () => {

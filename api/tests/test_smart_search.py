@@ -118,9 +118,9 @@ def say(
     need_token="",
     nearby=(),
 ):
-    # In the schema's order, since the reply is read as it streams.
-    reply = {"decision": decision, "kind": kind, "question": question, "need_token": need_token}
-    reply |= {"options": list(options), "picks": list(picks), "heading": heading, "nearby": list(nearby)}
+    # In the schema's order, since the reply is read as it streams: the refine block last.
+    reply = {"decision": decision, "picks": list(picks), "heading": heading, "nearby": list(nearby)}
+    reply["refine"] = {"question": question, "kind": kind, "need_token": need_token, "options": list(options)}
     return text_message(json.dumps(reply))
 
 
@@ -334,7 +334,7 @@ async def test_unknown_chapters_a_book_twice_and_a_fourth_pick_are_dropped(books
     assert len({e["book_id"] for e in of(found, "pick")}) == ask.MAX_PICKS
 
 
-async def test_a_question_keeps_only_choices_with_books_on_the_shelf(books):
+async def test_a_vague_need_gets_its_books_first_then_one_refine_question(books):
     founder, nonprofit = book_id(books, "The Quiet Founder"), book_id(books, "Money for Nonprofits")
     options = [
         {"label": "Still an idea, and I hate pitching", "book_ids": [founder, "made-up"]},
@@ -343,10 +343,13 @@ async def test_a_question_keeps_only_choices_with_books_on_the_shelf(books):
         {"label": "The same book again", "book_ids": [founder]},
         {"label": "Deep sea diving", "book_ids": [book_id(books, "Arguing for a Living")]},
     ]
-    claude = FakeClaude([say("ask", question="Start what?", options=options, heading="")])
-    found = await events(claude, books, "I want to start a company")
-    assert [e["type"] for e in found] == ["words", "decision", "question", "done"]
-    assert of(found, "question")[0]["options"] == [
+    claude = FakeClaude([say(picks=three_picks(books), question="Start what?", options=options)])
+    found = await events(claude, books, "I want to start a company", row=[nonprofit])
+    # One call, books first (Josef, 2026-12-10): the question comes after the picks and their heading, never instead.
+    types = ["words", "decision", "pick", "pick", "pick", "heading", "refine", "done"]
+    assert [e["type"] for e in found] == types
+    assert len(claude.requests) == 1
+    assert of(found, "refine")[0]["options"] == [
         {
             "label": "Still an idea, and I hate pitching",
             "token": "Still an idea, and I",
@@ -354,44 +357,45 @@ async def test_a_question_keeps_only_choices_with_books_on_the_shelf(books):
         },
         {"label": "A grant for my neighborhood", "token": "Grants", "book_ids": [nonprofit]},
     ]
-    assert found[-1] == {"type": "done", "decision": "ask", "rejected": 3, "failed": False}
+    assert found[-1] == {"type": "done", "decision": "answer", "rejected": 3, "failed": False}
 
 
-async def test_a_question_with_one_choice_left_is_asked_again_for_an_answer(books):
+async def test_a_clear_need_has_no_refine_question(books):
+    picked = [pick(books, "The Quiet Founder", "Starting a second company after a failure")]
+    found = await events(FakeClaude([say(picks=picked)]), books, "I want to start a company")
+    assert of(found, "refine") == [] and found[-1]["decision"] == "answer"
+
+
+async def test_a_refine_question_with_one_choice_left_is_dropped_and_the_books_stay(books):
     options = [
         {"label": "Still an idea, and I hate pitching", "book_ids": [book_id(books, "The Quiet Founder")]}
     ]
-    claude = FakeClaude(
-        [
-            say("ask", question="Start what?", options=options),
-            say(picks=[pick(books, "The Quiet Founder", "Starting a second company after a failure")]),
-        ]
-    )
+    picked = [pick(books, "The Quiet Founder", "Starting a second company after a failure")]
+    claude = FakeClaude([say(picks=picked, question="Start what?", options=options)])
     found = await events(claude, books, "a company")
-    assert of(found, "question") == [] and found[-1]["decision"] == "answer"
-    assert [e["decision"] for e in of(found, "decision")] == ["ask", "answer"]
-    again = claude.requests[1]
-    assert "<no_question/>" in again["messages"][0]["content"][1]["text"]
-    assert again["output_config"]["format"]["schema"]["properties"]["decision"]["enum"] == [
+    assert of(found, "refine") == [] and len(of(found, "pick")) == 1 and found[-1]["decision"] == "answer"
+    assert len(claude.requests) == 1
+    assert claude.requests[0]["output_config"]["format"]["schema"]["properties"]["decision"]["enum"] == [
         "answer",
         "nothing",
     ]
 
 
-async def test_a_question_with_no_answer_behind_it_is_nothing(books):
+async def test_a_refine_question_without_books_is_never_sent(books):
+    founder = book_id(books, "The Quiet Founder")
     options = [
-        {"label": "Still an idea, and I hate pitching", "book_ids": [book_id(books, "The Quiet Founder")]}
+        {"label": "Still an idea", "book_ids": [founder]},
+        {"label": "Started on it", "book_ids": [founder]},
     ]
-    # The question didn't hold, the answer-only call found nothing, and so did the look next door and the last
-    # look over the whole shelf.
+    # Nothing fits, so there are no books to tell apart; the looks next door find nothing either.
     claude = FakeClaude(
-        [say("ask", question="Start what?", options=options), say("nothing"), say("nothing"), looked()]
+        [say("nothing", question="Start what?", options=options, kind="any"), say("nothing"), looked()]
     )
     found = await events(claude, books, "a company")
-    assert of(found, "question") == [] and found[-1]["decision"] == "nothing"
+    assert of(found, "refine") == [] and found[-1]["decision"] == "nothing"
 
 
-async def test_option_counts_follow_the_kind_of_question(books):
+def test_option_counts_follow_the_kind_of_question(books):
     founder = book_id(books, "The Quiet Founder")
     labels = [
         "Just an idea, not started",
@@ -402,17 +406,63 @@ async def test_option_counts_follow_the_kind_of_question(books):
         "Idea",
     ]
     options = [{"label": label, "book_ids": [founder]} for label in labels]
+    shelf = ask._Shelf(books)
+    # A choose question can't offer one book twice, so one choice is left; a scale and a choose-any keep five.
     for kind, most in (("choose", 1), ("scale", 5), ("any", 5)):
-        asked = say("ask", question="How far?", options=options, kind=kind, need_token="my company")
-        claude = FakeClaude([asked, say("nothing"), say("nothing"), looked()])
-        found = await events(claude, books, "my company")
-        shown = of(found, "question")
-        if most < 2:
-            # A choose question can't offer one book twice, so one choice is left and it isn't asked.
-            assert shown == []
-        else:
-            assert len(shown[0]["options"]) == most and shown[0]["kind"] == kind
-            assert shown[0]["need_token"] == "my company"
+        assert len(shelf.options(options, kind)) == most
+
+
+def three_picks(books):
+    return [
+        pick(books, "The Quiet Founder", "Starting a second company after a failure"),
+        pick(books, "From Pre-Med to Product", "Using clinical experience in health software"),
+        pick(books, "Weather Is a Business", "Selling forecasts to unexpected customers"),
+    ]
+
+
+async def refined(books, options, row, kind="choose"):
+    claude = FakeClaude([say(picks=three_picks(books), question="Start what?", options=options, kind=kind)])
+    found = await events(claude, books, "I want to start a company", row=row)
+    assert len(of(found, "pick")) == 3 and found[-1]["decision"] == "answer"
+    return of(found, "refine")
+
+
+def two_leads(books):
+    return [
+        {"label": "Pitching investors", "book_ids": [book_id(books, "The Quiet Founder")]},
+        {"label": "A grant for my neighborhood", "book_ids": [book_id(books, "Money for Nonprofits")]},
+    ]
+
+
+# A refine question shows only when the need is vague, at least four books are on screen, and its answers lead to
+# different books (Josef, 2026-12-11). On screen: the verified picks and the word match's row, each counted once.
+async def test_three_books_on_screen_is_no_refine_question_and_the_books_stay(books):
+    picked = [book_id(books, "The Quiet Founder"), book_id(books, "Weather Is a Business")]
+    # The row only repeats two of the picks: still three books.
+    assert await refined(books, two_leads(books), row=picked) == []
+
+
+async def test_four_books_on_screen_asks_the_refine_question(books):
+    row = [book_id(books, "The Quiet Founder"), book_id(books, "Arguing for a Living")]
+    shown = await refined(books, two_leads(books), row=row)
+    assert [o["label"] for o in shown[0]["options"]] == ["Pitching investors", "A grant for my neighborhood"]
+
+
+async def test_four_books_on_screen_with_answers_to_the_same_book_is_no_refine_question(books):
+    nonprofit = book_id(books, "Money for Nonprofits")
+    options = [
+        {"label": "A grant for my neighborhood", "book_ids": [nonprofit]},
+        {"label": "A grant for a cause", "book_ids": [nonprofit]},
+    ]
+    row = [nonprofit, book_id(books, "Arguing for a Living")]
+    assert await refined(books, options, row=row, kind="any") == []
+
+
+async def test_without_a_row_the_word_match_is_what_is_on_screen(books):
+    claude = FakeClaude([say(picks=three_picks(books), question="Start what?", options=two_leads(books))])
+    found = await events(claude, books, "I want to start a company")
+    on_screen = {e["book_id"] for e in of(found, "pick")} | set(of(found, "words")[0]["book_ids"])
+    assert bool(of(found, "refine")) == (len(on_screen) >= ask.MIN_REFINE_BOOKS)
 
 
 def test_a_token_fits_the_field():
@@ -718,10 +768,11 @@ async def test_nothing_is_cached_but_a_failure_is_not(database, books):
 # The scripted Librarian, for --scripted-ai.
 
 
-async def test_the_scripted_librarian_walks_question_answer_and_nothing(books):
+async def test_the_scripted_librarian_walks_refine_answer_and_nothing(books):
     claude = ScriptedClaude()
     asked = await events(claude, books, "I want to start a company")
-    question = of(asked, "question")[0]
+    assert of(asked, "pick")
+    question = of(asked, "refine")[0]
     assert len(question["options"]) == 3
     choice = question["options"][1]
     answered = await events(

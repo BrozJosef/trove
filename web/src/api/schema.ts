@@ -1635,11 +1635,12 @@ export interface paths {
         put?: never;
         /**
          * Librarian
-         * @description Ask the Librarian, streamed as server-sent events: words at once, then decision, then a question or
-         *     the pick (verified as it arrives), a heading, nearby searches when nothing fits, and done. A failure (the
+         * @description Ask the Librarian, streamed as server-sent events: words at once, then decision, the picks (each verified
+         *     as it arrives), a heading, then for a vague need one refine question, nearby searches when nothing fits, and
+         *     done. A failure (the
          *     Librarian away, a broken or slow call) ends in done "nothing" with `failed`, never an error: the words event's
-         *     books are then the results. 429 before the stream past the hour's fresh calls; a cached
-         *     answer doesn't count. Cancel the request when the member types again.
+         *     books are then the results. 429 before the stream once the hour's finished fresh calls are
+         *     used up; a cached answer, a dropped call and a failed one don't count. Cancel the request when the member types again.
          */
         post: operations["librarian_discovery_librarian_post"];
         delete?: never;
@@ -2002,7 +2003,7 @@ export interface components {
              * Decision
              * @enum {string}
              */
-            decision: "answer" | "ask" | "nothing";
+            decision: "answer" | "nothing";
         };
         /**
          * DeleteAccountRequest
@@ -2046,7 +2047,7 @@ export interface components {
              * Decision
              * @enum {string}
              */
-            decision: "answer" | "ask" | "nothing";
+            decision: "answer" | "nothing";
             /** Failed */
             failed?: boolean;
         };
@@ -2820,25 +2821,6 @@ export interface components {
              */
             phase: "sweep" | "dig" | "shape" | "adding" | "reading";
         };
-        /** QuestionEvent */
-        QuestionEvent: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "question";
-            /** Question */
-            question: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "choose" | "scale" | "any";
-            /** Need Token */
-            need_token: string;
-            /** Options */
-            options: components["schemas"]["QuestionOption"][];
-        };
         /** QuestionOption */
         QuestionOption: {
             /** Label */
@@ -2962,6 +2944,29 @@ export interface components {
             created_at: string;
             /** Reader Name */
             reader_name: string | null;
+        };
+        /**
+         * RefineEvent
+         * @description Only when the need is too vague to tell which situation it means, and after the picks: one question whose
+         *     answers tell the books apart. Answering it asks again with the reply, which never refines again.
+         */
+        RefineEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "refine";
+            /** Question */
+            question: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choose" | "scale" | "any";
+            /** Need Token */
+            need_token: string;
+            /** Options */
+            options: components["schemas"]["QuestionOption"][];
         };
         /** RemovalRequest */
         RemovalRequest: {
@@ -5899,7 +5904,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WordsEvent"] | components["schemas"]["DecisionEvent"] | components["schemas"]["QuestionEvent"] | components["schemas"]["PickEvent"] | components["schemas"]["HeadingEvent"] | components["schemas"]["TryEvent"] | components["schemas"]["DoneEvent"];
+                    "application/json": components["schemas"]["WordsEvent"] | components["schemas"]["DecisionEvent"] | components["schemas"]["RefineEvent"] | components["schemas"]["PickEvent"] | components["schemas"]["HeadingEvent"] | components["schemas"]["TryEvent"] | components["schemas"]["DoneEvent"];
                     "text/event-stream": unknown;
                 };
             };

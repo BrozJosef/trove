@@ -6,8 +6,10 @@ A member writes a need. Search runs in two stages:
    own text (forgiving typos and word forms), its search concepts (concepts.py) and its catalogue tags. Its best
    books, at most `librarian_reads` (search.yaml), are the shortlist. Every other result the member sees comes
    from this same word match, so search still works, minus the Librarian's line, when the AI is away.
-2. One call to a fast model reads the shortlist in full and decides whether to answer, to ask one question, or to
-   say nothing fits. An answer is the one best book, with a chapter, its sentence and one line on why.
+2. One call to a fast model reads the shortlist in full and answers with the books that fit, best first, each with
+   a chapter, its sentence and one line on why, or says nothing fits. Only when the need is too vague to tell which
+   situation it means does the same reply end with one question to refine it (Josef, 2026-12-10: books first, one
+   call), whose answers tell the books apart.
 
 The fallback: when stage one finds nothing, or only books that share one stray word with the need, the words a
 member typed aren't the shelf's words (a vague need, another language, a topic next door). One call then reads the
@@ -65,6 +67,9 @@ NEAR_EFFORT = "medium"
 # and a choose-any set may run to five.
 MAX_OPTIONS = {"choose": 3, "scale": 5, "any": 5}
 MIN_OPTIONS = 2
+# A refine question shows only beside at least this many books on screen (Josef, 2026-12-11): the Librarian's picks
+# and the word match's row, each counted once. With fewer, they are the whole answer and there is nothing to narrow.
+MIN_REFINE_BOOKS = 4
 # A token is what an answer, or the need, folds into in the field: short enough for a phone.
 MAX_TOKEN = 24
 MAX_NEARBY = 3
@@ -129,30 +134,37 @@ class _Pick(BaseModel):
     why: str = Field(description="One short line to the member on why this author fits their need.")
 
 
-# The fields are in the order they're streamed: the decision first, so the shelf can react to it, then the
-# question or the picks. The heading comes last, so the first pick doesn't wait for it.
+# The fields are in the order they're streamed: the decision first, so the shelf can react to it, then the picks,
+# so the first book waits for nothing else. The heading follows, and the refine block comes last of all: a question
+# never holds up a book.
 _NEARBY = "When nothing fits: up to 3 short searches, at most 24 characters, that the shelf does answer."
 
 
-class _Reply(BaseModel):
-    decision: Literal["answer", "ask", "nothing"]
+class _Refine(BaseModel):
+    question: str = Field(
+        description="Only when the need is too vague to tell which situation it means: one short question whose "
+        "answers tell the books apart. Otherwise empty."
+    )
     kind: Literal["choose", "scale", "any"] = Field(
-        description="When asking: choose one, a scale whose answers run in order, or choose any that are true."
+        description="Choose one, a scale whose answers run in order, or choose any that are true."
     )
-    question: str = Field(description="The one question when asking; otherwise empty.")
-    need_token: str = Field(
-        description="When asking: the need in 2 to 4 of its own words, at most 24 characters."
-    )
-    options: list[_Option] = Field(description="The answers when asking, from the shelf; otherwise empty.")
+    need_token: str = Field(description="The need in 2 to 4 of its own words, at most 24 characters.")
+    options: list[_Option] = Field(description="The answers, from the shelf; empty with no question.")
+
+
+class _Reply(BaseModel):
+    decision: Literal["answer", "nothing"]
     picks: list[_Pick] = Field(
-        description="Up to 3 chapters, one per book, best first; empty when asking or when nothing fits."
+        description="Up to 3 chapters, one per book, best first; empty when nothing fits."
     )
-    heading: str = Field(description="One line for an answer or for nothing; empty when asking.")
+    heading: str = Field(description="One line for an answer or for nothing.")
     nearby: list[str] = Field(description=_NEARBY)
+    refine: _Refine
 
 
 class _FollowUp(BaseModel):
-    """After the one question, or when a question didn't hold: answer or say nothing fits, never ask."""
+    """After the member's reply to the refine question, and for the look next door: answer or say nothing fits,
+    never refine."""
 
     decision: Literal["answer", "nothing"]
     picks: list[_Pick] = Field(
@@ -436,7 +448,6 @@ def _request(
     question: str | None,
     reply: str | None,
     *,
-    answer_only: bool = False,
     near_only: bool = False,
     hints: str = "",
     searcher: str = "",
@@ -445,9 +456,6 @@ def _request(
     said = f"<need>\n{need[:MAX_NEED]}\n</need>" + _said_searcher(searcher)
     if question is not None:
         said += f"\n<question>\n{question[:MAX_QUESTION]}\n</question>\n<reply>\n{(reply or '')[:MAX_NEED]}\n</reply>"
-    elif answer_only:
-        # The question the model wanted didn't hold up against the shelf, so this time it may not ask.
-        said += "\n<no_question/>"
     if near_only:
         # Nothing on the shelf is about the need itself: only a book next door may answer.
         said += "\n<near_only/>"
@@ -455,7 +463,7 @@ def _request(
         said += f"\n{hints}"
     if facts:
         said += f"\n{facts}"
-    schema = _FollowUp if question is not None or answer_only or near_only else _Reply
+    schema = _FollowUp if question is not None or near_only else _Reply
     return {
         "max_tokens": 6000 if near_only else 1000,
         "system": [
@@ -614,15 +622,38 @@ class _Reading:
         self.taken: set[str] = set()
         self.held: list[dict] = []
         self.seen = self.rejected = 0
-        self.closed = self.finished = False
-        self.unsplit = False
+        self.finished = False
+        # The refine block, once its options have closed and held up against the shelf: sent after the heading.
+        self.refine: dict | None = None
+
+
+def _refine(text: str, raw: list[dict], shelf: "_Shelf", reading: _Reading) -> dict | None:
+    """The refine block as the member sees it (`text` starts at its key), or None when there is none or it doesn't
+    hold up: no question, or fewer than two answers with books behind them."""
+    asked = _clean_line(_string(text, "question"), MAX_QUESTION)
+    if not asked:
+        return None
+    kind = _string(text, "kind") or "choose"
+    kind = kind if kind in MAX_OPTIONS else "choose"
+    options = shelf.options(raw, kind)
+    reading.rejected += len(raw) - len(options)
+    if len(options) < MIN_OPTIONS:
+        return None
+    return {
+        "type": "refine",
+        "question": asked,
+        "kind": kind,
+        "need_token": _string(text, "need_token") or "",
+        "options": options,
+    }
 
 
 async def _read(
     claude, params: dict, shelf: "_Shelf", reading: _Reading, *, near_only: bool = False
 ) -> AsyncIterator[dict]:
-    """The events of one call. A question that doesn't hold up sets `unsplit` and sends nothing. With
-    `near_only`, every pick is near, whatever fit the model gave it: nothing exact is on the shelf."""
+    """The events of one call. A refine block is only kept on `reading`, for `_close` to send last, and only when
+    its question and at least two answers hold up. With `near_only`, every pick is near, whatever fit the model gave
+    it: nothing exact is on the shelf."""
     async for chunk in _text(claude, params):
         reading.text += chunk
         text = reading.text
@@ -631,26 +662,6 @@ async def _read(
             if reading.decision is None:
                 continue
             yield {"type": "decision", "decision": reading.decision}
-        if reading.decision == "ask" and not reading.closed:
-            raw, reading.closed = _objects(text, "options")
-            if reading.closed:
-                kind = _string(text, "kind") or "choose"
-                kind = kind if kind in MAX_OPTIONS else "choose"
-                asked = _clean_line(_string(text, "question"), MAX_QUESTION)
-                options = shelf.options(raw, kind)
-                reading.rejected += len(raw) - len(options)
-                if asked and len(options) >= MIN_OPTIONS:
-                    need_token = _string(text, "need_token")
-                    yield {
-                        "type": "question",
-                        "question": asked,
-                        "kind": kind,
-                        "need_token": need_token,
-                        "options": options,
-                    }
-                else:
-                    reading.unsplit = True
-                    return
         if reading.decision == "answer" and not reading.finished:
             raw, reading.finished = _objects(text, "picks")
             for item in raw[reading.seen :]:
@@ -684,6 +695,11 @@ async def _read(
                         reading.picks.append(held)
                         yield {"type": "pick", **held}
                 reading.held = []
+        if reading.finished and reading.refine is None and '"refine"' in text:
+            after = text[text.index('"refine"') :]
+            raw, closed = _objects(after, "options")
+            if closed:
+                reading.refine = _refine(after, raw, shelf, reading) or {}
     if reading.decision is None:
         raise ValueError("The reply ended before its decision.")
 
@@ -793,7 +809,7 @@ async def _fallback(
     }
     reading.text = text_of(await claude.create(**params))
     reply = _Fallback.model_validate_json(reading.text)
-    reading.closed = reading.finished = True
+    reading.finished = True
     found = codes.get(reply.chapter.strip())
     if reply.decision != "answer" or found is None:
         reading.decision = "nothing"
@@ -978,29 +994,31 @@ async def librarian(
     threads: list[str] | None = None,
     index: instant.Index | None = None,
     searcher: str = "",
+    row: list[str] | None = None,
 ) -> AsyncIterator[dict]:
     """The events of one search, in order:
 
     - `{"type": "words", "book_ids": [...]}`: the word match, at once, before any call.
-    - `{"type": "decision", "decision": "answer" | "ask" | "nothing"}`, as soon as the model has decided. It
-      comes again if it changes: a question whose answers don't hold up against the shelf becomes a second,
-      answer-only call, since books that don't split into groups shouldn't be asked about.
-    - for "ask": `{"type": "question", "question", "kind": "choose" | "scale" | "any", "need_token",
-      "options": [{"label", "token", "book_ids"}]}`
+    - `{"type": "decision", "decision": "answer" | "nothing"}`, as soon as the model has decided. It comes again
+      when a "nothing" finds a book next door.
     - for "answer": `{"type": "pick", "match": "exact" | "near", "book_id", "chapter_id", "chapter_title",
       "sentence", "why"}`, each as soon as it's checked. Exact picks first; near ones (an adjacent topic) only
       when nothing exact came, at most MAX_NEAR, and then the heading says they're near.
     - for "answer" or "nothing": `{"type": "heading", "heading": "..."}`, one line, when it's clean
+    - for "answer", only when the need is too vague to tell which situation it means: `{"type": "refine",
+      "question", "kind": "choose" | "scale" | "any", "need_token", "options": [{"label", "token", "book_ids"}]}`,
+      after the heading, so no book ever waits for it
     - for "nothing": `{"type": "try", "words": [...]}`: nearby searches that do find a book, when there are any
     - `{"type": "done", "decision": ..., "rejected": n, "failed": bool}`: the decision as it turned out. An
       answer whose picks all failed is "nothing".
 
     A failed call ends with a "nothing" done and `failed` true, never an error. `question` and `reply` are
-    the member's answer to the one question; the reply then never asks again. `threads` are the labels of the
+    the member's answer to the refine question; the reply then never refines again. `threads` are the labels of the
     threads the member chose, read as part of the need. A member's name is answered in code, without a call:
     the books by that name (a close spelling is a near pick), and nothing else. `index` is the shelf's word
     index with its concepts and tags (search.Shelf); without one, a plain one is built from `books`. `searcher` is
-    who's asking (`searcher_text`): empty for a visitor or a member with no book yet.
+    who's asking (`searcher_text`): empty for a visitor or a member with no book yet. `row` is the word match the
+    member sees beside the picks (the router's hand); without one, it is the words event's.
     """
     shown = [book for book in books if book["author_id"] != asker_id]
     index = index or _index(books)
@@ -1008,7 +1026,9 @@ async def librarian(
     if threads:
         need = f"{need.strip()} (about: {'; '.join(threads)})"
     searched = " ".join(filter(None, [need, reply]))
-    yield {"type": "words", "book_ids": word_match(shown, searched, index=index)}
+    words = word_match(shown, searched, index=index)
+    row = words if row is None else row
+    yield {"type": "words", "book_ids": words}
     if not shown or not need.strip():
         yield {"type": "done", "decision": "nothing", "rejected": 0, "failed": False}
         return
@@ -1026,7 +1046,7 @@ async def librarian(
                 _fallback(claude, shown, searched, index, reading, searcher), CALL_SECONDS
             ):
                 yield event
-            async for event in _close(reading, shown, need, rejected):
+            async for event in _close(reading, shown, need, rejected, row=row):
                 yield event
             return
     except _FAILURES as error:
@@ -1042,17 +1062,9 @@ async def librarian(
     try:
         request = _request(shelf_text, need, question, reply, hints=found, searcher=searcher, facts=known)
         async for event in _timed(_read(claude, request, shelf, reading), CALL_SECONDS):
-            if event["type"] == "question":
-                event["need_token"] = _token(event["need_token"], asked)
             yield event
-        if reading.unsplit:
-            rejected = reading.rejected
-            reading = _Reading()
-            request = _request(
-                shelf_text, need, None, None, answer_only=True, hints=found, searcher=searcher, facts=known
-            )
-            async for event in _timed(_read(claude, request, shelf, reading), CALL_SECONDS):
-                yield event
+        if reading.refine:
+            reading.refine["need_token"] = _token(reading.refine["need_token"], asked)
         if reading.decision == "nothing":
             # The first call decides before it weighs picks, so a book next door is looked for apart (Josef,
             # 2026-12-07: "some" loosely related books). The first call's nearby searches stay if none is found.
@@ -1098,8 +1110,16 @@ async def librarian(
     except _FAILURES as error:
         logger.warning("Ask the Librarian failed: %s", type(error).__name__)
         failed = True
-    async for event in _close(reading, shown, need, rejected, failed=failed):
+    async for event in _close(reading, shown, need, rejected, row=row, failed=failed):
         yield event
+
+
+def _worth_refining(reading: _Reading, row: list[str]) -> bool:
+    """Whether a refine question is worth asking (Josef, 2026-12-11): at least MIN_REFINE_BOOKS books on screen, the
+    verified picks and the word match's `row` each counted once, and answers that lead to different books."""
+    on_screen = {pick["book_id"] for pick in reading.picks} | set(row)
+    leads = {frozenset(option["book_ids"]) for option in (reading.refine or {}).get("options", [])}
+    return len(on_screen) >= MIN_REFINE_BOOKS and len(leads) >= MIN_OPTIONS
 
 
 async def _close(
@@ -1108,6 +1128,7 @@ async def _close(
     need: str,
     rejected: int,
     *,
+    row: list[str],
     failed: bool = False,
 ) -> AsyncIterator[dict]:
     """The end of a search: its heading when it's clean, nearby searches when nothing fits, and done."""
@@ -1119,8 +1140,16 @@ async def _close(
             heading = _honest_heading(heading, reading.picks)
         if heading and reading.decision in ("answer", "nothing"):
             yield {"type": "heading", "heading": heading}
+        # Last of all, and only beside books: a vague need's one question, to tell them apart.
+        if (
+            reading.refine
+            and reading.decision == "answer"
+            and reading.picks
+            and _worth_refining(reading, row)
+        ):
+            yield reading.refine
     decision = reading.decision
-    if failed or (decision == "answer" and not reading.picks) or (decision == "ask" and not reading.closed):
+    if failed or (decision == "answer" and not reading.picks):
         decision = "nothing"
     if decision == "nothing" and not failed and (nearby := _nearby(reading.text, shown, need)):
         yield {"type": "try", "words": nearby}
@@ -1134,7 +1163,9 @@ async def _close(
 
 # Bumped when the events change shape, so an answer stored in the old shape is asked again.
 # 7: the Librarian by personality, with the searcher (Josef, 2026-12-08).
-EVENTS_VERSION = 7
+# 8: books first, and a vague need's question after them as "refine", never instead of them (Josef, 2026-12-10).
+# 9: the refine question only beside four or more books on screen (Josef, 2026-12-11).
+EVENTS_VERSION = 9
 
 
 def answer_key(
@@ -1193,6 +1224,7 @@ async def cached_librarian(
     threads: list[str] | None = None,
     index: instant.Index | None = None,
     searcher: str = "",
+    row: list[str] | None = None,
 ) -> AsyncIterator[dict]:
     """`librarian`, replayed from the cache when the same need (and reply) was asked of the same shelf in
     the last week. A changed book changes the shelf, so its answers are asked again. A failed call isn't
@@ -1219,6 +1251,7 @@ async def cached_librarian(
         threads=threads,
         index=index,
         searcher=searcher,
+        row=row,
     )
     if hit is not None:
         # The word match is free and always fresh; the rest is the stored answer.

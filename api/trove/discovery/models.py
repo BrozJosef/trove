@@ -116,7 +116,7 @@ class WordsEvent(BaseModel):
 
 class DecisionEvent(BaseModel):
     type: Literal["decision"] = "decision"
-    decision: Literal["answer", "ask", "nothing"]
+    decision: Literal["answer", "nothing"]
 
 
 class QuestionOption(BaseModel):
@@ -126,8 +126,11 @@ class QuestionOption(BaseModel):
     book_ids: list[str]
 
 
-class QuestionEvent(BaseModel):
-    type: Literal["question"] = "question"
+class RefineEvent(BaseModel):
+    """Only when the need is too vague to tell which situation it means, and after the picks: one question whose
+    answers tell the books apart. Answering it asks again with the reply, which never refines again."""
+
+    type: Literal["refine"] = "refine"
     question: str
     # choose: one of 2 or 3 (the member adds "Something else"); scale: 2 to 5 in order; any: 2 to 5, any true.
     kind: Literal["choose", "scale", "any"]
@@ -167,14 +170,14 @@ class DoneEvent(BaseModel):
     model_config = ConfigDict(json_schema_extra=lambda schema: _optional(schema, "failed"))
 
     type: Literal["done"] = "done"
-    decision: Literal["answer", "ask", "nothing"]
+    decision: Literal["answer", "nothing"]
     # The Librarian couldn't be asked (away, a broken or slow call). The word match stands as the results; this is
     # never "nothing fits". Sent only when true.
     failed: bool = False
 
 
 LibrarianEvent = Annotated[
-    WordsEvent | DecisionEvent | QuestionEvent | PickEvent | HeadingEvent | TryEvent | DoneEvent,
+    WordsEvent | DecisionEvent | RefineEvent | PickEvent | HeadingEvent | TryEvent | DoneEvent,
     Field(discriminator="type"),
 ]
 

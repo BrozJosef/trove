@@ -323,8 +323,7 @@ export function LibrarianSearch({
   // They stay whenever there are some (Josef 2026-12-09: he hardly ever saw them): while the Librarian reads, and
   // after an answer or Esc, over a book up top too: their slot under the field is kept for them (UI Design 2026-12-09,
   // A). They step aside only for the question's panel.
-  const threadsOn =
-    available.length > 0 && search.phase !== "question" && (/\s$/.test(search.text) || asked.current);
+  const threadsOn = available.length > 0 && !search.question && (/\s$/.test(search.text) || asked.current);
   // The last threads shown stay drawn while they fade out.
   const lastThreads = useRef(available);
   if (available.length) lastThreads.current = available;
