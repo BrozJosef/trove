@@ -123,6 +123,16 @@ describe("my book, open", () => {
     expect(edit).toHaveBeenCalledWith({ title: "My own title" });
   });
 
+  it("saves what was typed just before the field went away", async () => {
+    const edit = vi.fn(async () => ({ ...book, title: "Typed last" }));
+    show(client("shelf", { editBook: edit }));
+    await startEditing();
+    fireEvent.change(await titleField(), { target: { value: "Typed last" } });
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(edit).toHaveBeenCalledWith({ title: "Typed last" }));
+    expect(edit).toHaveBeenCalledTimes(1);
+  });
+
   it("caps the summary at 300 and counts from 250", async () => {
     show(client("shelf"));
     await startEditing();

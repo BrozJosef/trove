@@ -1239,6 +1239,50 @@ describe("InterviewPage", () => {
     await waitFor(() => expect(document.querySelector(".shelve-away")).toBeNull());
   });
 
+  it("stays off the shelf while an edit can't be saved, and shelves once it has", async () => {
+    stillMotion();
+    const client = at(reviewing());
+    const shelve = vi.spyOn(client, "putOnShelf").mockResolvedValue({
+      id: "me",
+      stage: "done",
+      book: bookWith("I fix schedules."),
+    });
+    const edit = vi.spyOn(client, "editBook").mockRejectedValue(new InterviewError("That didn’t save."));
+    renderRouted(client);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const summary = screen.getByLabelText("Summary");
+    fireEvent.change(summary, { target: { value: "My last words." } });
+    fireEvent.blur(summary);
+    fireEvent.click(screen.getByRole("button", { name: "Put it on the shelf" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/didn’t save/);
+    await waitFor(() => expect(edit).toHaveBeenCalledTimes(2));
+    expect(shelve).not.toHaveBeenCalled();
+
+    edit.mockResolvedValue(bookWith("My last words.") as never);
+    fireEvent.click(screen.getByRole("button", { name: "Put it on the shelf" }));
+    await waitFor(() => expect(shelve).toHaveBeenCalledTimes(1));
+  });
+
+  it("a failed save whose field has gone holds up the shelf once, with its message", async () => {
+    stillMotion();
+    const client = at(reviewing());
+    const shelve = vi.spyOn(client, "putOnShelf").mockResolvedValue({
+      id: "me",
+      stage: "done",
+      book: bookWith("I fix schedules."),
+    });
+    vi.spyOn(client, "editBook").mockRejectedValue(new InterviewError("That didn’t save."));
+    renderRouted(client);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Summary"), { target: { value: "My last words." } });
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Put it on the shelf" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/didn’t save/);
+    expect(shelve).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Put it on the shelf" }));
+    await waitFor(() => expect(shelve).toHaveBeenCalledTimes(1));
+  });
+
   it("after the own-book gate, goes back to that checkout instead", async () => {
     stillMotion();
     setJoinReturn({ kind: "checkout", bookId: "book-ingrid" });

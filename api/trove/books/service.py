@@ -4,7 +4,8 @@ import asyncio
 import base64
 import binascii
 import re
-from datetime import UTC, datetime
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from pymongo import DESCENDING, ReturnDocument
@@ -21,6 +22,11 @@ ON_SHELF = "on_shelf"
 OFF_SHELF = "off_shelf"
 PUBLISHED = (ON_SHELF, OFF_SHELF)
 DRAFT = "draft"
+# Edits closer together than this are one burst: undo goes back to before the first of them, not to the
+# half-typed text of the last autosave.
+UNDO_BURST = timedelta(minutes=10)
+# How often a save is tried again when something else changed the book between reading and writing it.
+SAVE_TRIES = 5
 # Books have 3 to 5 chapters (docs/trove.md §4), so removing one stops at three.
 MIN_CHAPTERS = 3
 # Covers are plain white until a cover direction is chosen.
@@ -486,6 +492,10 @@ _CONTACT = [
     re.compile(r"(?:\+?\d[\s().-]*){10,}"),
     re.compile(r"\b\d{3}[-.]\d{4}\b"),
 ]
+# 216-555-0134 and its spellings. Read before years are set aside, in case its digits look like some.
+_PHONE_SHAPE = re.compile(r"(?<!\d)\d{3}[\s.)-]{1,2}\d{3}[\s.-]\d{4}(?!\d)")
+# Two or more years in a row ("2015 - 2020 - 2023") have a phone number's digit count but aren't one.
+_YEARS = re.compile(r"(?<!\d)(?:19|20)\d\d(?:[\s().-]+(?:19|20)\d\d)+(?!\d)")
 
 
 class EditRefused(Exception):
@@ -498,18 +508,27 @@ class EditRefused(Exception):
 
 def check_text(*texts: str | None) -> None:
     """Refuse contact details: they're shared only on an accepted checkout (CLAUDE.md)."""
-    if any(text and pattern.search(text) for text in texts for pattern in _CONTACT):
-        raise EditRefused(422, CONTACT_REFUSED)
+    for text in texts:
+        if not text:
+            continue
+        without_years = _YEARS.sub(";", text)
+        if _PHONE_SHAPE.search(text) or any(pattern.search(without_years) for pattern in _CONTACT):
+            raise EditRefused(422, CONTACT_REFUSED)
 
 
 def _snapshot(book: dict) -> dict:
-    """What undo puts back. `kind` says an edit made it, so undo doesn't treat it as a declined change."""
+    """What undo puts back. `kind` says an edit made it, so undo doesn't treat it as a declined change.
+    During a burst of edits it stays the book as it was before the burst."""
+    now = datetime.now(UTC)
+    previous = book.get("previous_version")
+    if previous and previous.get("kind") == "edit" and now - previous["applied_at"] < UNDO_BURST:
+        return {**previous, "applied_at": now}
     return {
         "chapters": book["chapters"],
         "blurb": book.get("blurb"),
         "blurb_edited": blurb_edited(book),
         "title": book["title"],
-        "applied_at": datetime.now(UTC),
+        "applied_at": now,
         "kind": "edit",
     }
 
@@ -521,16 +540,20 @@ async def _own_book(database: AsyncDatabase, author_id: str) -> dict:
     return book
 
 
-async def _save(database: AsyncDatabase, book: dict, changes: dict) -> dict:
-    updated = await database.books.find_one_and_update(
-        # Only if nothing else changed it since it was read, so an edit can't undo another change.
-        {"_id": book["_id"], "updated_at": book["updated_at"]},
-        {"$set": {**changes, "updated_at": datetime.now(UTC)}},
-        return_document=ReturnDocument.AFTER,
-    )
-    if updated is None:
-        raise EditRefused(409, "Your book changed while you were editing. Look at it again, then save.")
-    return await _named(database, updated)
+async def _save(database: AsyncDatabase, author_id: str, changes_for: Callable[[dict], dict]) -> dict:
+    """Write `changes_for(book)` onto the author's book. Only if nothing changed it since it was read, so an edit
+    can't undo another change; when something did (another field saving), it's read and tried again."""
+    for _ in range(SAVE_TRIES):
+        book = await _own_book(database, author_id)
+        changes = changes_for(book)
+        updated = await database.books.find_one_and_update(
+            {"_id": book["_id"], "updated_at": book["updated_at"]},
+            {"$set": {**changes, "updated_at": datetime.now(UTC)}},
+            return_document=ReturnDocument.AFTER,
+        )
+        if updated is not None:
+            return await _named(database, updated)
+    raise EditRefused(409, "Your book changed while you were editing. Look at it again, then save.")
 
 
 async def edit_book(
@@ -546,24 +569,28 @@ async def edit_book(
     saved means live, and undo takes back the title and summary (a design is a choice and the topics are chips, so
     undo leaves them). `published_at` stays."""
     check_text(title, blurb, *(ask_me_about or []))
-    book = await _own_book(database, author_id)
     changes: dict = {}
     if design is not None:
         changes["design"] = design
     if ask_me_about is not None:
         # In their order, without repeats. [] is kept: a member who cleared them doesn't get new ones written.
-        changes["ask_me_about"] = list(dict.fromkeys(" ".join(topic.split()) for topic in ask_me_about))
-    if title is None and blurb is None:
-        return await _save(database, book, changes)
+        topics: dict[str, str] = {}
+        for topic in (" ".join(each.split()) for each in ask_me_about):
+            topics.setdefault(topic.casefold(), topic)
+        changes["ask_me_about"] = list(topics.values())
     if title is not None:
         changes["title"] = title
     if blurb is not None:
         changes["blurb"] = blurb
         # The member's own words now: nothing the Librarian does later writes over them.
         changes["blurb_edited"] = True
-    if book["status"] != DRAFT:
-        changes["previous_version"] = _snapshot(book)
-    return await _save(database, book, changes)
+
+    def changes_for(book: dict) -> dict:
+        if (title is None and blurb is None) or book["status"] == DRAFT:
+            return changes
+        return {**changes, "previous_version": _snapshot(book)}
+
+    return await _save(database, author_id, changes_for)
 
 
 async def edit_chapter(
@@ -577,18 +604,21 @@ async def edit_chapter(
     """Save the member's own chapter title or text. Its quotes stay. On a published book, undo takes it
     back."""
     check_text(title, text)
-    book = await _own_book(database, author_id)
-    index = next((n for n, c in enumerate(book["chapters"]) if c["id"] == chapter_id), None)
-    if index is None:
-        raise EditRefused(404, "That chapter isn\u2019t in your book.")
-    changes: dict = {}
-    if title is not None:
-        changes |= {f"chapters.{index}.title": title, f"chapters.{index}.title_edited": True}
-    if text is not None:
-        changes |= {f"chapters.{index}.text": text, f"chapters.{index}.text_edited": True}
-    if book["status"] != DRAFT:
-        changes["previous_version"] = _snapshot(book)
-    return await _save(database, book, changes)
+
+    def changes_for(book: dict) -> dict:
+        index = next((n for n, c in enumerate(book["chapters"]) if c["id"] == chapter_id), None)
+        if index is None:
+            raise EditRefused(404, "That chapter isn\u2019t in your book.")
+        changes: dict = {}
+        if title is not None:
+            changes |= {f"chapters.{index}.title": title, f"chapters.{index}.title_edited": True}
+        if text is not None:
+            changes |= {f"chapters.{index}.text": text, f"chapters.{index}.text_edited": True}
+        if book["status"] != DRAFT:
+            changes["previous_version"] = _snapshot(book)
+        return changes
+
+    return await _save(database, author_id, changes_for)
 
 
 async def take_off_shelf(database: AsyncDatabase, author_id: str) -> dict | None:
