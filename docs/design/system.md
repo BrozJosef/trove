@@ -268,6 +268,11 @@ so leave the art layer out (keep a place for one image under each page's content
 Patterns added after v1. Each entry: name, the task it solves, date, owner, snippet or link.
 
 - **A question beside the answer** (canvas page "Librarian search", board `SearchRefine`; 2026-12-10, Trove UI; approved by Josef 2026-12-11): when the Librarian asks while its books are already shown, the question panel unfolds from the field as before, but its choices sit in a wrapping row (36 high, 14px), and an X at the end of the question line closes it while the books stay. The X is a 40px square with the field's cross, on exactly the same centre as the field's X, so the two stack (Josef 2026-12-11). On desktop the book up top shrinks to at most 0.86 to fit between the panel (+24) and the row (−32), moving down with its words and chevrons; the row stays, and the words never come within 16px of it. On a phone the page below the field moves down by the panel's height. The spectacles sit in the question's mark while it is open and return to the note's mark on X or an answer. The panel doesn't take the focus. Esc closes the question first, then search. Built in `WheelSearch.tsx` (refine) and `QuestionPanel.tsx`.
+- **Room around search's book up top** (2026-12-15, Josef: the page was squeezed): on desktop the row's books are a
+  fifth of the stage's height wide, from 120 to 176 (were 198 in every window), 20 apart. The book and the
+  Librarian's words are centred between the threads (+40, kept whether or not there are any) and the row (−40). Under
+  840px tall the words take their compact sizes. They never touch the threads or the row: a window too short for them
+  scrolls.
 - **Covers on the boards are lettered as in the app**: each watercolour cover in its art's `coverInk` (cream on
   city, mesa and lighthouse at dusk), its name on the paint with no knockout; strata covers in ink on a white knockout.
 - **Shorter labels on a phone** (2026-12-07, Josef): where a full label would wrap or crowd its row under 720px, the

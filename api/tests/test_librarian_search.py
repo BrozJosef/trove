@@ -77,6 +77,23 @@ async def test_the_hand_follows_the_words_typed(client, shelf):
         assert (await client.get("/discovery/words", params={"q": typed}, headers=headers)).json()["open"]
 
 
+async def test_an_unchanged_shelf_keeps_its_index_and_no_key_waits_for_a_new_read(database, shelf):
+    first = await search.shelf(database)
+    index = first.index
+    first.read_at -= search.SHELF_SECONDS + 1
+    # Past its few seconds it still answers, while it is read again behind.
+    assert await search.shelf(database) is first
+    await search._refreshing
+    # Nothing changed: the same index, good for another few seconds.
+    assert (await search.shelf(database)).index is index
+    taken = shelf[0]["_id"]
+    await database.books.update_one({"_id": taken}, {"$set": {"status": "off_shelf"}})
+    first.read_at -= search.SHELF_SECONDS + 1
+    await search.shelf(database)
+    await search._refreshing
+    assert taken not in {book["_id"] for book in (await search.shelf(database)).books}
+
+
 async def test_nothing_typed_deals_the_shelf_without_threads(client, shelf):
     _, headers = await sign_in(client)
     hand = (await client.get("/discovery/words", headers=headers)).json()

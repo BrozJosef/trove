@@ -112,6 +112,45 @@ describe("useLibrarianSearch", () => {
     expect(result.current.picks).toEqual([]);
   });
 
+  it("turns the wheel while the typing goes on, though each answer takes longer than a key (Josef, 2026-12-15)", async () => {
+    const words = vi.fn(
+      (need: string, _threads: string[], signal?: AbortSignal) =>
+        new Promise<{ book_ids: string[]; threads: [] }>((resolve, reject) => {
+          signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+          setTimeout(() => resolve({ book_ids: [`for ${need}`], threads: [] }), 300);
+        }),
+    );
+    const { ask } = librarian([]);
+    const { result } = renderHook(() => useLibrarianSearch({ ask, words }));
+    const seen = new Set<string>();
+    for (let end = 1; end <= 8; end++) {
+      act(() => result.current.setText("building".slice(0, end)));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(130);
+      });
+      if (result.current.matched[0]) seen.add(result.current.matched[0]);
+    }
+    expect(seen.size).toBeGreaterThan(2);
+    // One at a time, so a small server isn't asked about every key.
+    expect(words.mock.calls.length).toBeLessThan(6);
+    expect(result.current.pending).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+    expect(result.current.matched).toEqual(["for building"]);
+    expect(result.current.pending).toBe(false);
+    // Cleared with a match still on its way: it doesn't come back over the shelf.
+    act(() => result.current.setText("buildings"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    act(() => result.current.setText(""));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(result.current.matched).toEqual([]);
+  });
+
   it("ignores a word match that arrives after a newer one", async () => {
     // The first request is slow and its server doesn't notice the abort; its answer comes back last.
     const pending: ((found: { book_ids: string[]; threads: [] }) => void)[] = [];
@@ -129,8 +168,9 @@ describe("useLibrarianSearch", () => {
       await vi.advanceTimersByTimeAsync(100);
     });
     act(() => result.current.setText("night "));
+    // Stuck, the first holds the newer words back two seconds at most.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(100);
+      await vi.advanceTimersByTimeAsync(2100);
     });
     expect(result.current.matched).toEqual(["for night "]);
     await act(async () => {

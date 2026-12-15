@@ -6,6 +6,7 @@ stay whole. Closing quotes and brackets stay with the sentence they close.
 """
 
 import re
+from functools import lru_cache
 
 _ABBREVIATION_TEXT = "a.m p.m e.g i.e dr mr mrs ms st vs etc no jr sr u.s"
 _ABBREVIATIONS = set(_ABBREVIATION_TEXT.split())
@@ -16,6 +17,12 @@ _END = re.compile(f"(?<=[.!?])[{re.escape(_CLOSE)}]?(?=\\s+[{re.escape(_OPEN)}]?
 
 
 def sentences(text: str) -> list[str]:
+    return list(_sentences(text))
+
+
+# Kept for the shelf's chapters: search reads the same ones at every key typed.
+@lru_cache(maxsize=4_000)
+def _sentences(text: str) -> tuple[str, ...]:
     text = " ".join(text.split())
     found, start = [], 0
     for end in _END.finditer(text):
@@ -25,4 +32,4 @@ def sentences(text: str) -> list[str]:
         found.append(sentence.strip())
         start = end.end()
     found.append(text[start:].strip())
-    return [s for s in found if s]
+    return tuple(s for s in found if s)
