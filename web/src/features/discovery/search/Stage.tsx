@@ -1,7 +1,9 @@
 import { type CSSProperties, memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { artFor, loadArt } from "../../../ui/art/bookArt";
 import { reducedMotion } from "../../interview/librarian/pen";
 import { BookObject } from "../BookObject";
 import type { BookCard } from "../BookReader";
+import { loadBook } from "../bookPreload";
 import { leaving, type Place, transformOf } from "./hand";
 import { spring } from "./motion";
 
@@ -29,6 +31,9 @@ export type StagedBook = {
   /** Hidden by going up: it slides up out of its place and dissolves (a row book chosen to be the book up top), rather
    *  than going at once. */
   fadeUp?: boolean;
+  /** Back from being the book up top: held where the rise left it ("from"), unseen, then set down into its place
+   *  ("to"), the rise played backwards and slowing as it lands (Josef, 2026-12-15; it was simply there at once). */
+  landing?: "from" | "to";
   /** How long the sideways shift eases (a row snapping to a book); none follows at once. */
   shiftMs?: number;
   /** Moves and shows at once, with no transition (round 2, 5: the book that was up is back in its place at once). */
@@ -46,6 +51,11 @@ export type StagedBook = {
  *  the old one has gone (HeroBook, `after`). */
 export const SWAP_OUT_MS = 320;
 export const SWAP_OUT_EASE = "cubic-bezier(0.3, 0, 0.2, 1)";
+/** The book coming back starts as the old one goes from up top, and takes longer than the rise: it settles. */
+const LAND_WAIT_MS = 80;
+const LAND_MS = 520;
+const LAND_EASE = "cubic-bezier(0.16, 0.8, 0.24, 1)";
+const LAND_FADE_MS = 240;
 /** How far it slides, as a share of the book's width. */
 const FADE_UP = 0.14;
 
@@ -56,6 +66,12 @@ const LEAVE_MS = 200;
 /** The app's travel curve (system.md: one arc per book). */
 export const TRAVEL = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
+/** Its contents and its art are fetched ahead, so it opens at once. */
+export function interest(card: BookCard) {
+  loadBook(card.id);
+  loadArt(artFor(card.id, card.design));
+}
+
 type Shown = StagedBook & { state: "enter" | "here" | "leave" };
 
 export function Stage({
@@ -63,6 +79,7 @@ export function Stage({
   width,
   deal = 0,
   onOpen,
+  onInterest,
   label,
   exitOf,
 }: {
@@ -72,6 +89,8 @@ export function Stage({
   /** Arriving books wait this long first, as the hand is dealt after the field opens. */
   deal?: number;
   onOpen?: (card: BookCard, element: HTMLElement) => void;
+  /** Pointed at or focused: likely to be opened. */
+  onInterest?: (card: BookCard) => void;
   label?: string;
   /** Where a book goes as it leaves, asked as it leaves (the wheel knows only then which way it turns). */
   exitOf?: (key: string) => Place | undefined;
@@ -178,20 +197,25 @@ export function Stage({
     <section className="sh-stage" aria-label={label}>
       {shown.map((book) => {
         const raised =
-          book.hidden && book.fadeUp ? { ...book.place, drop: book.place.drop - FADE_UP * width } : null;
+          (book.hidden && book.fadeUp) || book.landing === "from"
+            ? { ...book.place, drop: book.place.drop - FADE_UP * width }
+            : null;
         const place =
           book.state === "enter" ? (book.from ?? leaving(book.place, width)) : (raised ?? book.place);
-        const gone = book.state !== "here" || book.hidden;
+        const gone = book.state !== "here" || book.hidden || book.landing === "from";
+        const lands = book.landing === "to" && book.state === "here" && !book.hidden;
         const arrive = book.enterMs ? `transform ${book.enterMs}ms ${spring(book.enterMs)}` : book.motion;
         const transition = still
           ? `opacity 150ms ease`
-          : raised && book.state === "here"
-            ? `transform ${SWAP_OUT_MS}ms ${SWAP_OUT_EASE}, opacity ${SWAP_OUT_MS}ms ease`
-            : book.state === "enter" || book.hidden || book.instant
-              ? "none"
-              : book.state === "leave"
-                ? `transform ${LEAVE_MS}ms ${TRAVEL}, opacity ${LEAVE_MS}ms ease, --tone ${LEAVE_MS}ms ease`
-                : `${arrive ?? `transform ${ENTER_MS}ms ${TRAVEL}`}, opacity ${ENTER_MS}ms ease`;
+          : lands
+            ? `transform ${LAND_MS}ms ${LAND_EASE}, opacity ${LAND_FADE_MS}ms ease-out`
+            : raised && !book.landing && book.state === "here"
+              ? `transform ${SWAP_OUT_MS}ms ${SWAP_OUT_EASE}, opacity ${SWAP_OUT_MS}ms ease`
+              : book.state === "enter" || book.hidden || book.instant || book.landing === "from"
+                ? "none"
+                : book.state === "leave"
+                  ? `transform ${LEAVE_MS}ms ${TRAVEL}, opacity ${LEAVE_MS}ms ease, --tone ${LEAVE_MS}ms ease`
+                  : `${arrive ?? `transform ${ENTER_MS}ms ${TRAVEL}`}, opacity ${ENTER_MS}ms ease`;
         const shifting =
           book.shiftMs && transition !== "none" ? `, translate ${book.shiftMs}ms ${TRAVEL}` : "";
         const style = {
@@ -201,7 +225,11 @@ export function Stage({
           zIndex: place.z,
           opacity: gone ? 0 : 1,
           transition: transition + shifting,
-          transitionDelay: book.state === "here" ? `${(book.delay ?? 0) + deal}ms` : "0ms",
+          transitionDelay: lands
+            ? `${still ? 0 : LAND_WAIT_MS}ms`
+            : book.state === "here"
+              ? `${(book.delay ?? 0) + deal}ms`
+              : "0ms",
           "--sh-bs": width / 176,
           "--tone": Math.min(1, place.tone),
         } as CSSProperties;
@@ -225,9 +253,10 @@ export function Stage({
               tabIndex={book.state === "here" && !book.hidden ? 0 : -1}
               aria-hidden={book.hidden || undefined}
               onClick={(event) => onOpen?.(book.card, event.currentTarget)}
+              onPointerEnter={() => onInterest?.(book.card)}
+              onFocus={() => onInterest?.(book.card)}
             >
               <Cover card={book.card} />
-              <span className="sh-tone" aria-hidden="true" />
             </button>
           </div>
         );

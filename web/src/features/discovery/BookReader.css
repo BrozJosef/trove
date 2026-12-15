@@ -847,6 +847,47 @@
   }
 }
 
+/* From search's fan (search/fan.ts): the flight leans as the book does there and straightens as it comes, on the
+   move's own curve, and its copy fades in over the book, so what its neighbours covered doesn't jump in front. */
+.br-fit[data-fan="arrive"] {
+  animation:
+    br-tilt var(--open-time) both,
+    br-emerge 110ms ease-out both;
+}
+.br-fit[data-fan="leave"] {
+  animation:
+    br-tilt-plain 560ms cubic-bezier(0.8, 0, 0.7, 1) reverse both,
+    br-sink-in 110ms ease-in 450ms forwards;
+}
+@keyframes br-tilt {
+  from {
+    rotate: var(--reader-tilt, 0deg);
+    animation-timing-function: var(--fly-ease);
+  }
+  78%,
+  to {
+    rotate: 0deg;
+  }
+}
+@keyframes br-tilt-plain {
+  from {
+    rotate: var(--reader-tilt, 0deg);
+  }
+  to {
+    rotate: 0deg;
+  }
+}
+@keyframes br-emerge {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes br-sink-in {
+  to {
+    opacity: 0;
+  }
+}
+
 /* ---------- Closing: swift, and without the landing swell ---------- */
 /* Played backwards like the opening, but on its own curves: a backwards animation runs its easing backwards too,
    so each is the mirror of the motion wanted (prompt from the first frame, slowing gently onto the shelf). */

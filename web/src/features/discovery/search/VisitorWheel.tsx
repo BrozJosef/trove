@@ -8,7 +8,7 @@ import { between, fitStage, type Stack } from "./fit";
 import { BOOK_RATIO, type Place } from "./hand";
 import { spring } from "./motion";
 import { type Approach, Specs, type Spot } from "./Specs";
-import { Stage, type StagedBook } from "./Stage";
+import { interest, Stage, type StagedBook } from "./Stage";
 import { sides, stepOf, WHEEL_SIZE, wheelPlace } from "./wheel";
 import "./WheelSearch.css";
 import "./VisitorWheel.css";
@@ -131,6 +131,7 @@ export function VisitorWheel({
   keyboard = 0,
   typed,
   onJoin,
+  onOpen,
 }: {
   catalog: BookCard[];
   phone?: boolean;
@@ -139,6 +140,8 @@ export function VisitorWheel({
   /** Something has been typed in the field: the browse stops. */
   typed: boolean;
   onJoin: () => void;
+  /** A book of the fan pressed: it opens from there. */
+  onOpen?: (card: BookCard, element: HTMLElement) => void;
 }) {
   const geo = phone ? PHONE : DESK;
   const layer = useRef<HTMLDivElement>(null);
@@ -399,7 +402,7 @@ export function VisitorWheel({
           </button>
         )}
         <section className="sw-books" aria-label="Books">
-          <Stage books={staged} width={W} label="Books" />
+          <Stage books={staged} width={W} label="Books" onOpen={onOpen} onInterest={interest} />
         </section>
       </div>
     </div>
