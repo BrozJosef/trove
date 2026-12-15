@@ -21,6 +21,7 @@ import { CoverTitle } from "../../ui/CoverTitle";
 import { JoinSheet } from "../auth/JoinSheet";
 import { AskButton } from "./AskButton";
 import { BookmarkButton } from "./BookmarkButton";
+import { FAN_FADE_MS, fanBook, fanPlace, putBack, takeOut } from "./search/fan";
 import { useReaderBook } from "./useReaderBook";
 
 // The open book on a phone (docs/design/system.md, "Trove on a phone": full-screen reader, floating check-out
@@ -52,7 +53,8 @@ const SPRING_MS = 180;
 /** Pulled down this far from the top of a page, the book closes. */
 const PULL_CLOSE = 120;
 
-type Rect = { x: number; y: number; width: number; height: number };
+/** `tilt`: in search's fan, the book's lean there (search/fan.ts); the rest is where it stands upright. */
+type Rect = { x: number; y: number; width: number; height: number; tilt?: number };
 // One page at a time: the author, the contents, a chapter (board AuthorPage3, phone).
 type Page = { kind: "title" } | { kind: "contents" } | { kind: "chapter"; number: number };
 
@@ -65,13 +67,19 @@ function px(value: number) {
 }
 
 function boxFrame(rect: Rect, lift = 0): Keyframe {
-  return { left: px(rect.x), top: px(rect.y - lift), width: px(rect.width), height: px(rect.height) };
+  return {
+    left: px(rect.x),
+    top: px(rect.y - lift),
+    width: px(rect.width),
+    height: px(rect.height),
+    rotate: `${rect.tilt ?? 0}deg`,
+  };
 }
 
 // A book still flying home when another is tapped fades over the next one's lift instead of vanishing in a frame.
 const GHOST_MS = 220;
 // What the flight animates; the ghost keeps each at the value it had when the tap landed.
-const HELD = ["left", "top", "width", "height", "transform", "opacity", "visibility"] as const;
+const HELD = ["left", "top", "width", "height", "rotate", "transform", "opacity", "visibility"] as const;
 
 /** Tapped while the last book is still flying home, the next one replaces it at once (ShelfPage): this leaves a still
  *  copy of the leaving book exactly where it was, under the new one's lift, and fades it out. */
@@ -140,7 +148,10 @@ export function PhoneReader({ bookId, card, origin, onDismiss: dismiss, onNaviga
   const [source] = useState(() => document.querySelector("[data-reader-source]"));
   useEffect(() => {
     source?.setAttribute("data-reader-source", "");
-    return () => source?.removeAttribute("data-reader-source");
+    return () => {
+      source?.removeAttribute("data-reader-source");
+      putBack(source?.closest<HTMLElement>(".sh-book") ?? null);
+    };
   }, [source]);
 
   // The cover in flight, from its place on the shelf to the page or back. Only with somewhere to come from.
@@ -198,10 +209,12 @@ export function PhoneReader({ bookId, card, origin, onDismiss: dismiss, onNaviga
   /** The book's place on the shelf now (it kept its room, hidden, while the book was out), else where it came from. */
   const slot = useCallback((): Rect | null => {
     const shelfBook = document.querySelector<HTMLElement>(".book[data-out]");
+    const inFan = origin?.tilt === undefined ? null : fanBook(source);
+    if (!shelfBook && inFan) return fanPlace(inFan);
     const place = shelfBook?.getBoundingClientRect() ?? origin;
     if (!place?.width) return null;
     return { x: place.x, y: place.y, width: place.width, height: place.height };
-  }, [origin]);
+  }, [origin, source]);
 
   const pageRect = useCallback((): Rect => {
     const box = dialog.current?.getBoundingClientRect();
@@ -311,6 +324,18 @@ export function PhoneReader({ bookId, card, origin, onDismiss: dismiss, onNaviga
             fill: "backwards",
           }),
         );
+      // Out of search's fan: the copy fades in over the book, whose place is then empty until it is back.
+      if (flight.from.tilt !== undefined) {
+        const fade = box.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: FAN_FADE_MS,
+          easing: "ease-out",
+        });
+        running.push(fade);
+        fade.finished.then(
+          () => takeOut(fanBook(source)),
+          () => undefined,
+        );
+      }
       const last = running[2];
       last?.finished.then(
         () => setFlight(null),
@@ -391,6 +416,18 @@ export function PhoneReader({ bookId, card, origin, onDismiss: dismiss, onNaviga
             ]
           : []),
       );
+      if (flight.to.tilt !== undefined) {
+        const wait = total - FAN_FADE_MS;
+        running.push(
+          box.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: FAN_FADE_MS,
+            delay: wait,
+            easing: "ease-in",
+            fill: "forwards",
+          }),
+        );
+        setTimeout(() => putBack(fanBook(source)), wait);
+      }
       const home = () => {
         const shelfBook = document.querySelector<HTMLElement>(".book[data-out]");
         if (shelfBook) delete shelfBook.dataset.returning;

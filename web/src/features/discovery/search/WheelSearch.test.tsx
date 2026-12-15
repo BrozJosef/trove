@@ -419,6 +419,46 @@ describe("the words beside the book up top (Josef 2026-12-08: a book came up wit
     expect(words()).toContain("“A sentence from p2.”");
   });
 
+  it("a book pressed in the fan opens from there (Josef 2026-12-15)", async () => {
+    const onOpen = vi.fn();
+    render(
+      <WheelSearch
+        search={searchAt({})}
+        catalog={SHELF}
+        fieldMark={createRef()}
+        onOpen={onOpen}
+        away={false}
+        phone={false}
+      />,
+    );
+    await settle(4000);
+    const pressed = document.querySelector<HTMLElement>(".sw-books [aria-label$='by Author p2']");
+    fireEvent.click(pressed as HTMLElement);
+    expect(onOpen).toHaveBeenCalledWith(SHELF[2], pressed);
+  });
+
+  it("the book that was up is set down into its place, not simply there (Josef 2026-12-15)", async () => {
+    const typed = { text: "pre-med", matched: ["p0", "p2", "p1"] };
+    const { rerender } = render(shelf({}));
+    await settle(4000);
+    rerender(shelf(typed));
+    await settle(1200);
+    rerender(shelf({ ...typed, phase: "reading", looking: true }));
+    await settle(10);
+    rerender(shelf({ ...typed, phase: "away" }));
+    await settle(4000);
+    const at = (id: string) => document.querySelector<HTMLElement>(`.sw-books .sh-book[data-id="${id}"]`);
+    const rest = at("p0")?.style.transform;
+    fireEvent.click(at("p2")?.querySelector("button") as HTMLElement);
+    // Over its place and unseen first, then down into it with a transition.
+    expect(at("p0")?.style.opacity).toBe("0");
+    expect(at("p0")?.style.transform).not.toBe(rest);
+    await settle(60);
+    expect(at("p0")?.style.opacity).toBe("1");
+    expect(at("p0")?.style.transform).toBe(rest);
+    expect(at("p0")?.style.transition).toContain("transform");
+  });
+
   it("a book with no blurb shows its title, never only its author and Open", async () => {
     const typed = { text: "pre-med", matched: ["p1", "p0"] };
     const { rerender } = render(shelf(typed));

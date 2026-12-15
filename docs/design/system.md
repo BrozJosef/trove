@@ -273,6 +273,12 @@ Patterns added after v1. Each entry: name, the task it solves, date, owner, snip
   Librarian's words are centred between the threads (+40, kept whether or not there are any) and the row (−40). Under
   840px tall the words take their compact sizes. They never touch the threads or the row: a window too short for them
   scrolls.
+- **Search's fan opens its books** (2026-12-15, Josef): a book pressed in the fan opens with the shelf's own opening,
+  starting at its size and tilt there and straightening on the move's curve (`search/fan.ts`); closing goes back to
+  the same place and tilt. Its copy fades in and out over it (110ms), so a neighbour's overlap never jumps. The dot
+  shade is printed on the cover, the spine and the back board, so it rises and swings with them.
+- **A book coming back to search's row lands** (2026-12-15, Josef): when another book goes up, the one that was up
+  comes down from 14% of its width above its place over 520ms, slowing as it lands (`Stage.tsx`, `landing`).
 - **Covers on the boards are lettered as in the app**: each watercolour cover in its art's `coverInk` (cream on
   city, mesa and lighthouse at dusk), its name on the paint with no knockout; strata covers in ink on a white knockout.
 - **Shorter labels on a phone** (2026-12-07, Josef): where a full label would wrap or crowd its row under 720px, the

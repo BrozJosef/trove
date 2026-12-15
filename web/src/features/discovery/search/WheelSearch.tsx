@@ -27,7 +27,7 @@ import { spring } from "./motion";
 import { loadCheckedExamples } from "./Prompt";
 import { QuestionPanel } from "./QuestionPanel";
 import { type Approach, Specs, type Spot } from "./Specs";
-import { Stage, type StagedBook, SWAP_OUT_MS, TRAVEL } from "./Stage";
+import { interest, Stage, type StagedBook, SWAP_OUT_MS, TRAVEL } from "./Stage";
 import type { Token, useLibrarianSearch } from "./useLibrarianSearch";
 import "./WheelSearch.css";
 import { springAt } from "./motion";
@@ -210,8 +210,10 @@ type Up = {
   arrival: HeroArrival;
   /** Counts steps, so each new book up is a new element that turns in. */
   turn: number;
-  /** The book that was up a moment ago, back in its place at once. */
+  /** The book that was up a moment ago, held over its place in the row for a moment before it lands there. */
   back: string | null;
+  /** The book landing, or landed last (Stage, `landing`). */
+  landing?: string | null;
 };
 
 type Words = "hidden" | "mark" | "all";
@@ -1269,8 +1271,8 @@ export function WheelSearch({
       go({ kind: "mark", mark: fieldMark });
       play(dozing.current ? "rest" : "listen");
     }
-    // The book that was up is back at once; after this render it is simply in its place.
-    at(40, () => setUp((now) => (now ? { ...now, back: null } : now)));
+    // The book that was up is drawn over its place, unseen; then it is set down into it.
+    at(40, () => setUp((now) => (now ? { ...now, back: null, landing: now.back } : now)));
   }, [upId]);
 
   // Holding a chevron or an arrow key steps once per 300ms.
@@ -1332,7 +1334,14 @@ export function WheelSearch({
         hidden: isUp && !rising,
         // Chosen from the row (a click, a step), it slides up out of the row and dissolves as the 3D book turns in.
         fadeUp: isUp && up.arrival.kind === "side",
-        instant: up.back === card.id || (isUp && up.landed),
+        instant: isUp && up.landed,
+        landing: isUp
+          ? undefined
+          : up.back === card.id
+            ? ("from" as const)
+            : up.landing === card.id
+              ? ("to" as const)
+              : undefined,
         shift: rising ? 0 : "row",
         shiftMs: phone && !dragging ? 260 : 0,
       };
@@ -1697,8 +1706,12 @@ export function WheelSearch({
             width={W}
             label="Books"
             exitOf={exitOf}
-            onOpen={(card) => {
-              if (mode !== "up" || !up || dragged.current) return;
+            onInterest={interest}
+            onOpen={(card, element) => {
+              if (dragged.current) return;
+              // In the fan a book opens from where it stands, tilt and all (Josef, 2026-12-15).
+              if (mode === "wheel") onOpen(card, element);
+              if (mode !== "up" || !up) return;
               const index = up.row.findIndex((other) => other.id === card.id);
               if (index >= 0) show(index);
             }}
