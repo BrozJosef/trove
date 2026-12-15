@@ -3,7 +3,7 @@ import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BookCard } from "../BookReader";
 import type { useLibrarianSearch } from "./useLibrarianSearch";
-import { heroLayout, WheelSearch } from "./WheelSearch";
+import { heroLayout, rowSize, WheelSearch } from "./WheelSearch";
 
 type Search = ReturnType<typeof useLibrarianSearch>;
 
@@ -133,35 +133,43 @@ describe("search while the Librarian is away (Josef, 2026-12-08)", () => {
   });
 });
 
-describe("the book up top on a short screen (UI Design, 2026-12-08)", () => {
+describe("the book up top, its words and the row (Josef, 2026-12-15)", () => {
   const HEADER = 80;
-  // The tallest compact column: mark row, a two-line note, the rule, three lines of sentence, the byline and Open.
-  const column = 275;
+  // The threads end 48px under the header, whether or not there are any.
+  const THREADS_FOOT = 48;
 
-  it("fits the book in the band from 24px under the threads' slot to 40px above the row, with the words beside it", () => {
-    // The threads' 44px slot under the field is kept (UI Design 2026-12-09, A), so the band starts 68px under the
-    // header. A one-line note's column, about 200px, fits it in a 720px window; under it the page grows (next test).
-    const layout = heroLayout({ width: 1024, height: 720 - HEADER }, 200);
-    expect(layout.page).toBe(720 - HEADER);
-    expect(layout.bookTop).toBeCloseTo(68);
-    expect(layout.bookTop + layout.bookH).toBeCloseTo(layout.rowTop - 40);
-    expect(layout.bookW).toBeLessThanOrEqual(276);
-    // The column, centred beside the book, ends at least 24px above the row.
-    expect(layout.centre + 200 / 2).toBeLessThanOrEqual(layout.rowTop - 24);
+  // The tallest usual column at each height: the compact sizes under 840px (WheelSearch.css), the full ones from there.
+  it.each([
+    [1024, 700, 275],
+    [1280, 760, 275],
+    [1440, 839, 275],
+    [1440, 860, 360],
+    [1920, 1080, 400],
+  ])("keeps the words clear of the threads and the row at %i x %i", (width, height, column) => {
+    const layout = heroLayout({ width, height: height - HEADER }, column);
+    expect(layout.page).toBe(height - HEADER);
+    const top = Math.min(layout.bookTop, layout.centre - column / 2);
+    const foot = Math.max(layout.bookTop + layout.bookH, layout.centre + column / 2);
+    expect(top).toBeGreaterThanOrEqual(THREADS_FOOT + 39.9);
+    expect(foot).toBeLessThanOrEqual(layout.rowTop - 39.9);
+    // As much room over the book as under it.
+    expect(layout.bookTop - (THREADS_FOOT + 40)).toBeCloseTo(
+      layout.rowTop - 40 - layout.bookTop - layout.bookH,
+    );
     expect(layout.chevronLeft).toBeGreaterThanOrEqual(0);
   });
 
-  it("grows the page past a very short stage rather than put Open over the row", () => {
-    const stage = 560 - HEADER;
-    const layout = heroLayout({ width: 1024, height: stage }, column);
-    expect(layout.page).toBeGreaterThan(stage);
-    expect(layout.centre + column / 2).toBeLessThanOrEqual(layout.rowTop - 24);
+  it("makes the row's books smaller in a shorter window, between 120 and 176 wide", () => {
+    expect(rowSize(1200).rowW).toBe(176);
+    expect(rowSize(770).rowW).toBe(154);
+    expect(rowSize(400).rowW).toBe(120);
   });
 
-  it("keeps the usual layout from 760px tall", () => {
-    const layout = heroLayout({ width: 1440, height: 760 - HEADER }, column);
-    expect(layout.page).toBe(760 - HEADER);
-    expect(layout.bookTop + layout.bookH).toBeCloseTo(layout.rowTop - 76);
+  it("grows the page past a very short stage rather than put Open over the row", () => {
+    const stage = 480 - HEADER;
+    const layout = heroLayout({ width: 1024, height: stage }, 275);
+    expect(layout.page).toBeGreaterThan(stage);
+    expect(layout.centre + 275 / 2).toBeLessThanOrEqual(layout.rowTop - 39.9);
   });
 });
 

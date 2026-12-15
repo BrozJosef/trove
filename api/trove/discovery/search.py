@@ -7,9 +7,12 @@
   holds the hourly limit on fresh calls.
 
 Every keystroke reads the shelf, so one snapshot of it (books, word index and tags) is shared for a few
-seconds. An edited or new book shows within that time.
+seconds, and read again behind a search once it is older. Its word index is built again only when something on the
+shelf has changed. An edited or new book shows within that time.
 """
 
+import asyncio
+import logging
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -24,10 +27,14 @@ from pymongo.errors import DuplicateKeyError
 from trove.books.service import list_shelf, shelf_cursor
 from trove.discovery import concepts, facts, instant, quotes, tagging
 
+logger = logging.getLogger(__name__)
+
 SETTINGS_PATH = Path(__file__).with_name("search.yaml")
 HAND = 9
 MAX_THREADS = 4
 SHELF_SECONDS = 5.0
+# A snapshot past SHELF_SECONDS but not past this still answers, while it is read again behind it.
+SHELF_STALE_SECONDS = 60.0
 SHELF_PAGE = 100
 # The hand is built from at most this many matches, before threads filter them.
 MATCHES = 60
@@ -87,6 +94,9 @@ def tag_words(chapter: dict) -> str:
 
 
 _shelf: Shelf | None = None
+_refreshing: asyncio.Task | None = None
+# How many times the snapshot has been dropped, so a read begun before a change never stands after it.
+_forgotten = 0
 
 
 async def _read_shelf(database: AsyncDatabase) -> list[dict]:
@@ -100,26 +110,62 @@ async def _read_shelf(database: AsyncDatabase) -> list[dict]:
 
 
 async def shelf(database: AsyncDatabase) -> Shelf:
+    """The shelf to search, at most a few seconds old. No key typed waits for it to be read again: the snapshot
+    answers once more while that happens (Josef, 2026-12-15: the books stood still while he typed)."""
+    global _refreshing
+    if _shelf is not None and _shelf.database == database.name:
+        age = time.monotonic() - _shelf.read_at
+        if age <= SHELF_SECONDS:
+            return _shelf
+        if age <= SHELF_STALE_SECONDS:
+            if _refreshing is None or _refreshing.done():
+                _refreshing = asyncio.create_task(_refresh(database))
+            return _shelf
+    return await _load_shelf(database)
+
+
+async def _refresh(database: AsyncDatabase) -> None:
+    try:
+        await _load_shelf(database)
+    except Exception:
+        # The next search tries again, and past SHELF_STALE_SECONDS waits for the read and sees its failure.
+        logger.exception("Reading the shelf again for search failed")
+
+
+async def _load_shelf(database: AsyncDatabase) -> Shelf:
     global _shelf
-    now = time.monotonic()
-    if _shelf is None or now - _shelf.read_at > SHELF_SECONDS or _shelf.database != database.name:
-        books = await _read_shelf(database)
-        tags: dict[str, list[dict]] = {}
-        async for chapter in database.catalogue.find({"book_id": {"$in": [b["_id"] for b in books]}}):
-            tags.setdefault(chapter["book_id"], []).append(chapter)
-        found = await concepts.load(database, books)
-        known = await facts.load(database, [b["_id"] for b in books])
-        _shelf = Shelf(
-            books=books, tags=tags, read_at=now, database=database.name, concepts=found, facts=known
-        )
-    return _shelf
+    now, forgotten = time.monotonic(), _forgotten
+    held = _shelf
+    books = await _read_shelf(database)
+    tags: dict[str, list[dict]] = {}
+    async for chapter in database.catalogue.find({"book_id": {"$in": [b["_id"] for b in books]}}):
+        tags.setdefault(chapter["book_id"], []).append(chapter)
+    found = await concepts.load(database, books)
+    known = await facts.load(database, [b["_id"] for b in books])
+    if held is not None and (held.database, held.books, held.tags, held.concepts, held.facts) == (
+        database.name,
+        books,
+        tags,
+        found,
+        known,
+    ):
+        # Nothing has changed, so the word index stands. Building it takes over a second on the live server's
+        # small instance, and holds up every other request meanwhile (2026-12-15).
+        held.read_at = now
+        return held
+    fresh = Shelf(books=books, tags=tags, read_at=now, database=database.name, concepts=found, facts=known)
+    # A book shelved or edited while this was being read: the next search reads again.
+    if forgotten == _forgotten:
+        _shelf = fresh
+    return fresh
 
 
 def forget_shelf() -> None:
     """The next search, or theme shelf, reads the shelf again: after a book is shelved, edited or tagged, and in
     tests."""
-    global _shelf
+    global _shelf, _forgotten
     _shelf = None
+    _forgotten += 1
 
 
 # Theme shelves (taxonomy.yaml): the library page's rows between Recently added and the partner shelves.
