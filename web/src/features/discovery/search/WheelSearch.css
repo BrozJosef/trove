@@ -61,7 +61,8 @@
   z-index: 3;
   left: 0;
   right: 0;
-  height: 16px;
+  /* 1px of it behind the books' feet, as on the shelf (ui/styles.css, .ledge-bay). */
+  height: 17px;
   background: var(--ink);
   /* It comes as the books start along it (WheelSearch, ROW_AFTER), not before them (Josef 2026-12-09). */
   animation: sw-fade 480ms ease-out 200ms both;

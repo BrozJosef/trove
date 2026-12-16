@@ -14,6 +14,7 @@ import { ArtImage } from "../../ui/art/ArtImage";
 import { coverInk, pageInk } from "../../ui/art/bookArt";
 import { useNameLabel } from "../../ui/art/nameLabel";
 import { Button } from "../../ui/Button";
+import { returnFocus, usingKeys } from "../../ui/quietFocus";
 import { useNarrow } from "../../ui/useNarrow";
 import "./BookReader.css";
 import { AskButton } from "./AskButton";
@@ -641,6 +642,7 @@ function SpreadReader({ bookId, card, origin, onDismiss, onNavigate, chapter, sh
     const modal = dialog.current;
     if (!modal) return;
     const opener = document.activeElement as HTMLElement | null;
+    const openedByKeys = usingKeys();
     const root = document.documentElement;
     const before = { overflow: root.style.overflow, gutter: root.style.scrollbarGutter };
     // The shelf behind stops scrolling, keeping its scrollbar's room so nothing behind the book shifts.
@@ -713,7 +715,7 @@ function SpreadReader({ bookId, card, origin, onDismiss, onNavigate, chapter, sh
       modal.close();
       root.style.overflow = before.overflow;
       root.style.scrollbarGutter = before.gutter;
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      returnFocus(opener, openedByKeys);
     };
   }, [origin]);
 

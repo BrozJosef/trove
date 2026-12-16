@@ -102,6 +102,11 @@ A sentence is never set in caps.
   shadow, **never behind running text**.
 - `.burst`: fanned lines. **Once per screen, behind the Librarian's pick only**, inside `.dark`. With `.halo` behind the feature book.
 - The book's shadow is offset dots. The shelf board is `.ledge`. There are no blur shadows anywhere.
+- **A book arrives whole** (Josef, 2026-12-16). On the shelf, a book waits for its art, then its cover, spine, lettering
+  and shadow fade in together (320ms); the recommended book does the same. After 2.5s it stands there as a paper book
+  and its art fades in when it comes.
+- A ledge runs 1px up behind the books' feet, so no light line shows between them in a zoomed browser.
+- A book opened with the pointer lies flat again once the book screen closes; only keys leave it risen.
 
 ## Components
 

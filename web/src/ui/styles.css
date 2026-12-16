@@ -117,8 +117,10 @@ body {
   outline-offset: 3px;
 }
 /* On a touch screen, until a key moves focus, nothing draws a focus ring: the caret and the keyboard show where
-   typing goes, and a tap needs no ring (ui/focusRings.ts; audit m5). */
-html[data-touch] :is(:focus, :focus-visible, :focus-within) {
+   typing goes, and a tap needs no ring (ui/focusRings.ts; audit m5). Nor does a book a pointer opened, given its focus
+   back as the book screen closes (ui/quietFocus.ts). */
+html[data-touch] :is(:focus, :focus-visible, :focus-within),
+[data-quiet]:focus {
   /* biome-ignore lint/complexity/noImportantStyles: it must win over every component's own focus ring */
   outline: none !important;
 }
@@ -821,8 +823,8 @@ a:has(> .book) {
 }
 /* Risen: focused by keys, or (with a pointer that hovers) pointed at. A book that is out stays risen until the
    reader's book is drawn over it (data-under). */
-.book-rise:not([data-out]:not([data-under])):focus-visible,
-:is(a, button):focus-visible > .book-rise:not([data-out]:not([data-under])) {
+.book-rise:not([data-out]:not([data-under])):focus-visible:not([data-quiet]),
+:is(a, button):focus-visible:not([data-quiet]) > .book-rise:not([data-out]:not([data-under])) {
   --risen: 1;
   --rise-time: 280ms;
   --rise-ease: cubic-bezier(0.45, 0.05, 0.25, 1);
@@ -855,7 +857,8 @@ a:has(> .book) {
   translate: 0 calc(-6 * var(--u) * var(--risen));
   transition:
     translate var(--rise-time) var(--rise-ease) var(--rise-wait),
-    transform var(--swing-time) var(--swing-ease) var(--rise-wait);
+    transform var(--swing-time) var(--swing-ease) var(--rise-wait),
+    opacity 320ms ease-out;
 }
 .book-rise > .book-lift {
   z-index: 1;
@@ -965,6 +968,10 @@ video.book-art {
 .book-cover:has(> .book-art)::before {
   z-index: 1;
 }
+/* The same faint line inside the cover, where its art meets the outline at the foot: ink behind the join, not white. */
+.book-cover:has(> .book-art:not([data-pending])) {
+  box-shadow: inset 0 -1px 0 var(--ink);
+}
 .book-cover:has(> .book-art) :is(.book-title, .book-author) {
   position: relative;
   z-index: 1;
@@ -980,6 +987,29 @@ video.book-art {
 /* A book's picture still arriving (ui/art/ArtImage.tsx): hidden, so it appears whole rather than drawn in strips. */
 img[data-pending] {
   visibility: hidden;
+}
+/* A book arrives whole (Josef, 2026-12-16: "fade in together with the spine"). Its cover and spine are two pictures,
+   ready at different moments: neither shows until both are in, then they fade in as one. */
+.book-rise img.book-art {
+  transition: opacity 320ms ease-out;
+}
+.book-rise:has(img[data-pending]) img.book-art {
+  opacity: 0;
+}
+/* On the shelf the whole book waits, and fades in with its lettering and shadow (BayBack.tsx), rather than standing
+   there white first. Not one that has waited too long (data-late, BookObject.tsx). */
+.shelf-row .book-rise:not([data-late]) img.book-art {
+  transition: none;
+}
+.shelf-row .book-rise:not([data-late]):has(img[data-pending]) > :is(.book-pages, .book-lift, .book-spine) {
+  opacity: 0;
+}
+/* The recommended book too: its face and its spine's copy of the art. */
+.feature .sh-hero-book {
+  transition: opacity 320ms ease-out;
+}
+.feature .sh-hero-book:has(img[data-pending]) {
+  opacity: 0;
 }
 /* The lettered book at every width (Josef, 2026-12-05: "Covers are lettered in their art's coverInk everywhere"):
    one drawing, scaled by --bs from the 176 x 257 shelf book, so a cover reads the same in the hero, on a phone shelf
@@ -1099,12 +1129,15 @@ img[data-pending] {
 }
 /* The bay's ledge (ShelfShadow, Josef 2026-12-07): 16px of ink, square, with 30px of dot shade under it in place of
    the hatch. */
+/* It starts 1px up behind the books' feet: drawn at an in-between scale (a zoomed browser), a foot and the ledge both
+   end part-way through a pixel, and the wall showed between them as a faint white line (Josef, 2026-12-16). */
 .ledge.ledge-bay {
-  height: 16px;
+  height: 17px;
+  margin-top: -1px;
   border-radius: 0;
 }
 .ledge.ledge-bay::after {
-  top: 16px;
+  top: 17px;
   height: 30px;
   background: radial-gradient(circle, var(--ink) 1.1px, transparent 1.5px) 0 0 / 5px 5px;
   opacity: 0.5;

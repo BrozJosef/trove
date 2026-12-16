@@ -16,7 +16,7 @@
   pointer-events: none;
 }
 /* Keys reach the shelf's book through its button: focused, it faces them as a hovered one does. */
-:is(button, a):focus-visible > .sh-hero-book .b3-book {
+:is(button, a):focus-visible:not([data-quiet]) > .sh-hero-book .b3-book {
   --turn-time: 380ms;
   --turn-ease: cubic-bezier(0.45, 0.05, 0.25, 1);
   transform: rotateY(0deg) rotateX(0deg);

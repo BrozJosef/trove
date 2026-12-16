@@ -16,6 +16,8 @@ export function BayBack({ row, books }: { row: RefObject<HTMLDivElement | null>;
   const [bay, setBay] = useState<Bay | null>(null);
   // The book that has risen (pointed at, focused by keys, or held as the book screen closes onto it), by its index.
   const [risen, setRisen] = useState<number | null>(null);
+  // The books still waiting for their art (BookObject, ui/styles.css): not drawn yet, so neither are their shadows.
+  const [waiting, setWaiting] = useState("");
   const [page] = useState(pageColours);
   // The row's own ref is attached only after this component's layout effect runs (a parent's ref comes after its
   // children's effects), so on a first render that never repeats it would be null and the bay never drawn. A marker
@@ -71,7 +73,9 @@ export function BayBack({ row, books }: { row: RefObject<HTMLDivElement | null>;
         (book) =>
           book.classList.contains("book-rise") &&
           !book.hasAttribute("data-out") &&
-          (book.hasAttribute("data-hold") || book.matches(":focus-visible") || book === pointedAt),
+          (book.hasAttribute("data-hold") ||
+            book.matches(":focus-visible:not([data-quiet])") ||
+            book === pointedAt),
       );
       setRisen(index < 0 ? null : index);
     };
@@ -81,8 +85,19 @@ export function BayBack({ row, books }: { row: RefObject<HTMLDivElement | null>;
       pointedAt = to instanceof Element ? to.closest(".book") : null;
       rising();
     };
+    const arriving = () => {
+      const shelved = [...element.querySelectorAll<HTMLElement>(":scope > .book")];
+      setWaiting(
+        shelved
+          .flatMap((book, index) =>
+            !book.hasAttribute("data-late") && book.querySelector("[data-pending]") ? [index] : [],
+          )
+          .join(),
+      );
+    };
     measure();
     rising();
+    arriving();
     element.addEventListener("pointerover", pointed);
     element.addEventListener("pointerout", pointed);
     element.addEventListener("focusin", rising);
@@ -104,9 +119,18 @@ export function BayBack({ row, books }: { row: RefObject<HTMLDivElement | null>;
             if (records.some(book)) {
               measure();
               rising();
+              arriving();
             }
           });
     changed?.observe(element, { childList: true, subtree: true, attributeFilter: ["data-out", "data-hold"] });
+    const art =
+      typeof MutationObserver === "undefined"
+        ? null
+        : new MutationObserver(() => {
+            rising();
+            arriving();
+          });
+    art?.observe(element, { subtree: true, attributeFilter: ["data-pending", "data-late", "data-quiet"] });
     return () => {
       element.removeEventListener("pointerover", pointed);
       element.removeEventListener("pointerout", pointed);
@@ -114,11 +138,13 @@ export function BayBack({ row, books }: { row: RefObject<HTMLDivElement | null>;
       element.removeEventListener("focusout", rising);
       sized?.disconnect();
       changed?.disconnect();
+      art?.disconnect();
     };
   }, [row, books, page]);
 
   const grid = useMemo(() => (bay ? bayGrid(bay.height, page) : null), [bay, page]);
   if (!bay || !grid) return <span ref={marker} className="bay-marker" hidden />;
+  const hidden = new Set(waiting.split(","));
   const box = { top: `${bay.top}px`, width: `${bay.width}px`, height: `${bay.height}px` };
   return (
     <>
@@ -127,7 +153,13 @@ export function BayBack({ row, books }: { row: RefObject<HTMLDivElement | null>;
       <Tone
         className="bay-tone"
         grid={grid}
-        groups={bay.groups.map((group, index) => (index === risen ? { ...group, risen: true } : group))}
+        groups={bay.groups.map((group, index) =>
+          hidden.has(group.key)
+            ? { ...group, hidden: true }
+            : index === risen
+              ? { ...group, risen: true }
+              : group,
+        )}
         style={box}
       />
     </>
