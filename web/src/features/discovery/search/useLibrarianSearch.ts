@@ -124,6 +124,13 @@ const CLEARED: Partial<SearchState> = {
   looking: false,
 };
 
+/** Whether a visitor's searches for the day are spent, and for how many seconds more. */
+export type Allowance = { spent: boolean; retry_after?: number | null };
+export async function fetchAllowance(): Promise<Allowance | null> {
+  const { data } = await api.GET("/discovery/visitor-searches");
+  return data ?? null;
+}
+
 export async function fetchWords(
   need: string,
   threads: string[],
@@ -184,6 +191,7 @@ export function useLibrarianSearch({
   words = fetchWords,
   askAfter = ASK_AFTER_MS,
   visitor = false,
+  allowance = fetchAllowance,
 }: {
   ask?: typeof postEvents;
   words?: typeof fetchWords;
@@ -191,6 +199,7 @@ export function useLibrarianSearch({
   askAfter?: number;
   /** Signed out: a 429 means the day's searches are spent (`spent`), not a Librarian resting. */
   visitor?: boolean;
+  allowance?: typeof fetchAllowance;
 } = {}) {
   const [text, setTextState] = useState("");
   const [tokens, setTokens] = useState<Token[]>([]);
@@ -241,11 +250,35 @@ export function useLibrarianSearch({
     [stop, dropMatches],
   );
 
+  // A visitor hears they have no searches left as search opens, or at the next key after their last answer, never by a
+  // search that starts and then turns into Join (Josef, 2026-12-15). Asked as the page loads and after each answer,
+  // so it's known before it's needed.
+  const empty = useRef(true);
+  empty.current = !text.trim() && !tokens.length;
+  const check = useCallback(() => {
+    if (!visitor) return;
+    allowance()
+      .then((now) => {
+        if (!now?.spent) return;
+        restUntil.current = Date.now() + (now.retry_after ? now.retry_after * 1000 : REST_MS);
+        if (empty.current) setState((was) => ({ ...was, spent: true }));
+      })
+      // Not known: the search itself still answers 429.
+      .catch(() => {});
+  }, [allowance, visitor]);
+  useEffect(check, [check]);
+
   const runAsk = useCallback(
     (need: string, kept: Token[]) => {
       stop();
       askedFor.current = null;
-      if (need.trim().length < MIN_NEED || Date.now() < restUntil.current) {
+      // The answer to the Librarian's own question is free, so it is asked even after the last search.
+      const limited = Date.now() < restUntil.current && !(visitor && lastAnswer(kept));
+      if (limited && visitor) {
+        setState((now) => ({ ...now, ...CLEARED, phase: "typing", spent: true }));
+        return;
+      }
+      if (need.trim().length < MIN_NEED || limited) {
         setState((now) => ({ ...now, ...CLEARED, phase: "typing" }));
         return;
       }
@@ -287,6 +320,7 @@ export function useLibrarianSearch({
             clearTimeout(lookTimer.current);
             // A call that failed is worth asking again, even about the same words.
             if (message.data.failed) askedFor.current = null;
+            else check();
             // The decision as it turned out. Picks already shown stay, since each was checked on arrival.
             setState((now) => {
               const settled = { ...now, looking: false };
@@ -327,7 +361,7 @@ export function useLibrarianSearch({
             setState((now) => (now.phase === "reading" ? { ...now, looking: false, phase: "away" } : now));
         });
     },
-    [ask, stop, visitor],
+    [ask, stop, visitor, check],
   );
 
   const match = useCallback(
@@ -418,11 +452,13 @@ export function useLibrarianSearch({
       }
       stop();
       askedFor.current = null;
-      setState((now) => ({ ...now, ...CLEARED, phase: "typing" }));
+      const out = visitor && Date.now() < restUntil.current;
+      setState((now) => ({ ...now, ...CLEARED, phase: "typing", spent: now.spent || out }));
+      if (out) return;
       const wait = endsOnFiller(value) ? Math.max(askAfter, FILLER_ASK_MS) : askAfter;
       if (value.trim().length >= MIN_NEED) askTimer.current = setTimeout(() => runAsk(value, kept), wait);
     },
-    [match, runAsk, stop, askAfter],
+    [match, runAsk, stop, askAfter, visitor],
   );
 
   /** A key. */

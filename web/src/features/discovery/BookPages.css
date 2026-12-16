@@ -199,23 +199,24 @@
   text-align: right;
   font: 700 22px / 1.25 var(--font-display);
 }
-/* Hung 19px into the margin at the lowercase letters: the current chapter's dot filled, the hovered one hollow. */
-.bp-toc li[aria-current] .bp-tl strong::before,
-.bp-tl strong::after {
-  position: absolute;
-  left: -19px;
-  top: 0.3em;
+/* Hung 19px into the margin, in the title's own line so it is level with its capitals, the letter it stands beside,
+   at any size (Josef, 2026-12-15): the current chapter's dot filled, the hovered one hollow. Takes no room. */
+.bp-tl strong::before {
+  display: inline-block;
   width: 8px;
   height: 8px;
+  margin: 0 11px 0 -19px;
   box-sizing: border-box;
   border-radius: 50%;
+  /* Half the serif's capital height (0.66em). */
+  vertical-align: calc(0.33em - 4px);
 }
 .bp-toc li[aria-current] .bp-tl strong::before {
   content: "";
   background: var(--ink);
 }
 @media (hover: hover) {
-  .bp-toc li:not([aria-current]) > button:hover .bp-tl strong::after {
+  .bp-toc li:not([aria-current]) > button:hover .bp-tl strong::before {
     content: "";
     border: 2px solid var(--ink);
   }

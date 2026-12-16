@@ -81,10 +81,10 @@ def _ledgers(request: Request, visitor: str | None, *, rerun: bool) -> list[tupl
     return ledgers
 
 
-async def check_visitor_search(
-    database: AsyncDatabase, request: Request, visitor: str | None, *, rerun: bool
-) -> None:
-    """Raise 429 once any of this visitor's counts is spent: the client then offers joining."""
+async def visitor_wait(
+    database: AsyncDatabase, request: Request, visitor: str | None, *, rerun: bool = False
+) -> int | None:
+    """Seconds until this visitor can search again, or None while they can: no count of theirs is spent."""
     now = datetime.now(UTC)
     ledgers = _ledgers(request, visitor, rerun=rerun)
     found = {
@@ -94,12 +94,22 @@ async def check_visitor_search(
         )
     }
     spent = [found[key] for key, limit in ledgers if key in found and found[key]["count"] >= limit]
-    if spent:
-        until = max(_aware(doc["expires_at"]) for doc in spent)
+    if not spent:
+        return None
+    until = max(_aware(doc["expires_at"]) for doc in spent)
+    return max(1, int((until - now).total_seconds()))
+
+
+async def check_visitor_search(
+    database: AsyncDatabase, request: Request, visitor: str | None, *, rerun: bool
+) -> None:
+    """Raise 429 once any of this visitor's counts is spent: the client then offers joining."""
+    wait = await visitor_wait(database, request, visitor, rerun=rerun)
+    if wait is not None:
         raise HTTPException(
             status_code=429,
             detail="Join Trove to keep searching.",
-            headers={"Retry-After": str(max(1, int((until - now).total_seconds())))},
+            headers={"Retry-After": str(wait)},
         )
 
 

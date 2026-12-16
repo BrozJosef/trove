@@ -22,6 +22,8 @@ const settle = async (ms: number) => {
   });
 };
 
+// Midway between Join and the books at 900px tall, half the spectacles stand on the lifted book.
+const LIFT = 86;
 const expression = () => document.querySelector(".sh-specs")?.getAttribute("data-expression");
 /** How far a book stands above its place in the fan (its first translate's y). */
 const liftOf = (id: string) => {
@@ -71,11 +73,11 @@ describe("the Librarian browses for a visitor", () => {
     // After hello, the middle book lifts and they read it.
     await settle(2000);
     expect(expression()).toBe("read");
-    expect(liftOf("b0")).toBeCloseTo(96);
+    expect(liftOf("b0")).toBeCloseTo(LIFT, 0);
     // 4s on, they glide to the next book to the right (900ms): the first sinks back and the next lifts.
     await settle(5000);
     expect(liftOf("b0")).toBeCloseTo(0);
-    expect(liftOf("b1")).toBeCloseTo(96);
+    expect(liftOf("b1")).toBeCloseTo(LIFT, 0);
     rerender(<VisitorWheel catalog={CATALOG} typed onJoin={onJoin} />);
     expect(expression()).toBe("nod");
     expect(liftOf("b1")).toBeCloseTo(0);

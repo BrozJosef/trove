@@ -100,6 +100,13 @@ class ExamplesResponse(BaseModel):
     examples: list[str]
 
 
+class VisitorSearches(BaseModel):
+    """Whether a signed-out visitor's searches for the day are spent, and for how many seconds more."""
+
+    spent: bool
+    retry_after: int | None = None
+
+
 class LibrarianRequest(RequestBody):
     need: str = Field(min_length=1, max_length=300)
     # Thread ids the member chose, read as part of the need.
