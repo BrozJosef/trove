@@ -29,7 +29,9 @@
   border: 0;
   background: transparent;
   color: var(--ink);
-  overflow: hidden;
+  /* Not hidden, which still scrolls for a focus: Safari scrolled the reader to its focused control while the book was
+     low on the screen, so it flew too high and dropped back as it landed (Josef, 2026-12-15). */
+  overflow: clip;
 }
 /* Closing plays the opening backwards (BookReader.tsx, close), and nothing in it can be pressed meanwhile. */
 .book-reader[data-leave] {

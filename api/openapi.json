@@ -3662,6 +3662,33 @@
         }
       }
     },
+    "/discovery/visitor-searches": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Visitor Searches",
+        "description": "Whether a visitor has searches left today, so search can open on the way to join rather than start a search it\ncan't finish (Josef, 2026-12-15). Counts nothing. A member is never out here: theirs is an hourly limit.",
+        "operationId": "visitor_searches_discovery_visitor_searches_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitorSearches"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/discovery/librarian": {
       "post": {
         "tags": [
@@ -8458,6 +8485,31 @@
           "needs_password"
         ],
         "title": "VerifyResponse"
+      },
+      "VisitorSearches": {
+        "properties": {
+          "spent": {
+            "type": "boolean",
+            "title": "Spent"
+          },
+          "retry_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "spent"
+        ],
+        "title": "VisitorSearches",
+        "description": "Whether a signed-out visitor's searches for the day are spent, and for how many seconds more."
       },
       "WordsEvent": {
         "properties": {

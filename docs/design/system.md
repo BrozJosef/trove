@@ -1055,6 +1055,9 @@ new: the Librarian's spectacles playing a new expression, Fetch, with no words.
 
 ### Build handoff: search for a visitor, the Librarian browses (canvas page "Librarian search", board `SearchVisitorA`; approved by Josef 2026-12-08; built 2026-12-08 in `177f8375`, `web/src/features/discovery/search/VisitorWheel.tsx`)
 
+Since 2026-12-15 a visitor with no searches left today gets this as search opens, or at the next key after their last
+answer, never after a search has started (`GET /discovery/visitor-searches`).
+
 Replaces the old Join panel ("Join Trove to search the library." in a white box). Search still needs sign-in
 (12-06). The visitor gets member search's opening, unchanged, and then a Librarian that browses while it waits.
 
@@ -1073,10 +1076,12 @@ Replaces the old Join panel ("Join Trove to search the library." in a white box)
      top 380.
 2. **The spectacles browse.** They pop up from behind the middle book, play Hello, and then drift along the wheel's
    top, reading.
-   - Desktop: 150 wide, about y 364. Phone: 100 wide, about y 470.
+   - Desktop: 150 wide. Phone: 100 wide. Midway between Join and the books' tops at every window size (Josef,
+     2026-12-15; hung from the books they stood against Join on a shorter window).
    - Every 4s they glide to the next book (900ms on `cubic-bezier(.2,.8,.2,1)`), leaning toward it (rotate ±8°), and
      play Read.
-   - The book they read lifts out of the fan (96px desktop, 64 phone; 240ms on the spring) and sinks back when they
+   - The book they read lifts out of the fan (up to 96px desktop, 64 phone, less where it would cover more than half
+     of the spectacles, or any of them on a phone; 240ms on the spring) and sinks back when they
      move on.
    - The floor recolours to that book's cover colour (the reveal's `--halo`, dots 2.1/2.5 on 7px), over 600ms.
    - The range: desktop from the second book left to the second book right of the middle, then back. Phone: only the

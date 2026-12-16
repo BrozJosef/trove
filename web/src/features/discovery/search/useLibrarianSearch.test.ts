@@ -466,6 +466,40 @@ describe("useLibrarianSearch", () => {
     expect(result.current.spent).toBe(true);
   });
 
+  it("opens on Join, and never starts a search, when a visitor has none left (Josef 2026-12-15)", async () => {
+    const { ask } = librarian([]);
+    const allowance = async () => ({ spent: true, retry_after: 3600 });
+    const { result } = renderHook(() => useLibrarianSearch({ ask, words: none, visitor: true, allowance }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.spent).toBe(true);
+    act(() => result.current.setText("night shifts"));
+    act(() => result.current.submit());
+    expect(result.current.phase).toBe("typing");
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("keeps a visitor's last answer up, and offers Join at the next key", async () => {
+    let spent = false;
+    const ask = vi.fn<Ask>(async (_path, _body, onEvent) => {
+      spent = true;
+      onEvent({ event: "done", data: { decision: "nothing" } });
+    });
+    const allowance = async () => ({ spent, retry_after: 3600 });
+    const { result } = renderHook(() => useLibrarianSearch({ ask, words: none, visitor: true, allowance }));
+    act(() => result.current.setText("night shifts"));
+    act(() => result.current.submit());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(result.current.phase).toBe("nothing");
+    expect(result.current.spent).toBe(false);
+    act(() => result.current.setText("night shifts in"));
+    expect(result.current.spent).toBe(true);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
   it("doesn't ask about a need shorter than three letters", async () => {
     const { ask } = librarian([]);
     const { result } = renderHook(() => useLibrarianSearch({ ask, words: none }));

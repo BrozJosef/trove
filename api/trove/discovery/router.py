@@ -19,6 +19,7 @@ from trove.discovery.models import (
     SearchResponse,
     ThemeShelf,
     ThemeShelves,
+    VisitorSearches,
     WordsResponse,
 )
 from trove.discovery.service import librarian_recommendation, librarians_pick, search_books
@@ -103,6 +104,20 @@ async def words(
     (Josef, 2026-12-14)."""
     asker_id = user["_id"] if user else None
     return WordsResponse(**hand.words(await hand.shelf(database), q, thread, asker_id=asker_id))
+
+
+@router.get("/visitor-searches", response_model=VisitorSearches)
+async def visitor_searches(
+    request: Request,
+    user: dict | None = Depends(get_reader),
+    database: AsyncDatabase = Depends(get_database),
+) -> VisitorSearches:
+    """Whether a visitor has searches left today, so search can open on the way to join rather than start a search it
+    can't finish (Josef, 2026-12-15). Counts nothing. A member is never out here: theirs is an hourly limit."""
+    if user:
+        return VisitorSearches(spent=False)
+    wait = await visitors.visitor_wait(database, request, visitors.visitor_of(request))
+    return VisitorSearches(spent=wait is not None, retry_after=wait)
 
 
 def _sse(event: dict) -> str:

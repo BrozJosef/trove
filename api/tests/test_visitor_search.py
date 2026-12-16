@@ -71,6 +71,16 @@ async def test_a_visitor_gets_three_searches_then_the_join_prompt(client, databa
     assert words.status_code == 200 and words.json()["book_ids"]
 
 
+async def test_a_visitor_can_ask_whether_they_are_out_before_searching(client, shelf, fake_claude):
+    answers(fake_claude, shelf, 3)
+    assert (await client.get("/discovery/visitor-searches")).json() == {"spent": False, "retry_after": None}
+    for need in NEEDS[:3]:
+        await ask(client, need)
+    out = (await client.get("/discovery/visitor-searches")).json()
+    assert out["spent"] and out["retry_after"] > 0
+    assert len(fake_claude.requests) == 3
+
+
 async def test_a_cached_answer_is_free_even_past_the_limit(client, database, shelf, fake_claude):
     answers(fake_claude, shelf, 3)
     for need in NEEDS[:3]:

@@ -1627,6 +1627,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/discovery/visitor-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visitor Searches
+         * @description Whether a visitor has searches left today, so search can open on the way to join rather than start a search it
+         *     can't finish (Josef, 2026-12-15). Counts nothing. A member is never out here: theirs is an hourly limit.
+         */
+        get: operations["visitor_searches_discovery_visitor_searches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/discovery/librarian": {
         parameters: {
             query?: never;
@@ -3356,6 +3377,16 @@ export interface components {
             expires_in: number;
             /** Needs Password */
             needs_password: boolean;
+        };
+        /**
+         * VisitorSearches
+         * @description Whether a signed-out visitor's searches for the day are spent, and for how many seconds more.
+         */
+        VisitorSearches: {
+            /** Spent */
+            spent: boolean;
+            /** Retry After */
+            retry_after?: number | null;
         };
         /** WordsEvent */
         WordsEvent: {
@@ -5902,6 +5933,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    visitor_searches_discovery_visitor_searches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitorSearches"];
                 };
             };
         };
