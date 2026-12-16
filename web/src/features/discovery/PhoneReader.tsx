@@ -13,6 +13,7 @@ import { ArtImage } from "../../ui/art/ArtImage";
 import { coverInk, pageInk } from "../../ui/art/bookArt";
 import { useNameLabel } from "../../ui/art/nameLabel";
 import { Button } from "../../ui/Button";
+import { returnFocus, usingKeys } from "../../ui/quietFocus";
 import { AuthorPlate, ChapterText, Contents, type CwruLine, Scene, SourceNote, Sun } from "./BookPages";
 import { type ReaderProps, useStartChapter } from "./BookReader";
 import { cropLike } from "./coverCrop";
@@ -227,6 +228,7 @@ export function PhoneReader({ bookId, card, origin, onDismiss: dismiss, onNaviga
     const modal = dialog.current;
     if (!modal) return;
     const opener = document.activeElement as HTMLElement | null;
+    const openedByKeys = usingKeys();
     const root = document.documentElement;
     const before = root.style.overflow;
     root.style.overflow = "hidden";
@@ -239,7 +241,7 @@ export function PhoneReader({ bookId, card, origin, onDismiss: dismiss, onNaviga
     return () => {
       modal.close();
       root.style.overflow = before;
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      returnFocus(opener, openedByKeys);
     };
   }, []);
 
