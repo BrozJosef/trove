@@ -1,0 +1,46 @@
+name: Copy main to the live repository
+
+# The team works in r6vie/senior_capstone. trovelibrary.com deploys from BrozJosef/trove, which only ever follows it:
+# this file reaches both repositories, and does its work only in the second. See docs/deploy.md, "Two repositories".
+on:
+  schedule:
+    - cron: "*/5 * * * *" # GitHub often starts these late. Run it by hand from the Actions tab to copy at once.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: sync-live
+
+jobs:
+  sync:
+    if: github.repository == 'BrozJosef/trove'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Follow the team's main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: r6vie/senior_capstone
+        run: |
+          git fetch --no-tags "https://github.com/$SOURCE.git" main
+          new=$(git rev-parse FETCH_HEAD)
+          if git merge-base --is-ancestor "$new" HEAD; then
+            echo "Nothing new."
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor HEAD "$new"; then
+            echo "::error::This main has commits the team's main lacks. Merge them there through a PR; never force this one."
+            exit 1
+          fi
+          # A push made here starts no CI of its own, so the team's result is what keeps a broken main off the live site.
+          passed=$(gh api "repos/$SOURCE/commits/$new/check-runs" \
+            --jq '[.check_runs[] | select((.name == "api" or .name == "web") and .conclusion == "success") | .name] | unique | length')
+          if [ "$passed" != 2 ]; then
+            echo "CI hasn't passed on $new yet. Looking again next time."
+            exit 0
+          fi
+          git push origin "$new:refs/heads/main"
