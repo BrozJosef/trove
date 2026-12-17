@@ -35,8 +35,8 @@ const SECTIONS: LegalSection[] = [
           <li>Whether you have confirmed your email, your time zone, and whether you want emails.</li>
           <li>
             Your place in the CWRU community (student, alumni, both, or not part of CWRU), whether you are a
-            student or a professional now, and, if you give them, your program, class year and where you live.
-            You choose these; nothing is worked out from your email address.
+            founder, and, if you give them, your program, class year and where you live. You choose these;
+            nothing is worked out from your email address.
           </li>
           <li>
             The contact details you share once an author says yes: your email always, and a LinkedIn link and
