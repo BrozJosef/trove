@@ -16,6 +16,8 @@
   display: grid;
   grid-template-columns: minmax(320px, 1fr) minmax(0, 2fr);
   height: calc(100dvh - 80px);
+  /* The line under the header (board CheckoutStart), across both columns. */
+  border-top: var(--line-heavy) solid var(--ink);
   background: var(--paper);
 }
 .cp-l {
