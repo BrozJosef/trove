@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
-import { errorMessage } from "../../api/errors";
+import { type AwayReason, errorMessage } from "../../api/errors";
 import { useWhenBack } from "../../api/status";
 import { AppShell } from "../../ui/AppShell";
 import { artFor, type BookArt } from "../../ui/art/bookArt";
@@ -284,7 +284,12 @@ export function InterviewPage({
   const [loadAttempt, setLoadAttempt] = useState(0);
   // The Librarian is away (the API's 503 ai_unavailable): in the question's place mid-interview, or the whole page.
   // `since` tells one stay away from the next, so a second one starts its watch afresh.
-  const [away, setAway] = useState<{ firstMs: number | null; inPlace: boolean; since: number } | null>(null);
+  const [away, setAway] = useState<{
+    firstMs: number | null;
+    inPlace: boolean;
+    since: number;
+    reason?: AwayReason;
+  } | null>(null);
   // Just back from away: the screen that follows comes in under a still header, and (from in place) the dozing pair
   // hands over to the head-row pair as it does. `at` keys one return from the next.
   const [handover, setHandover] = useState<{ at: number; pair: boolean } | null>(null);
@@ -443,7 +448,7 @@ export function InterviewPage({
           // The interview is there; only its next question waits for the Librarian. The member has arrived, so
           // the Librarian's return carries straight on rather than welcoming them back.
           writeSeen(seenKey);
-          setAway({ firstMs: reason.retryAfterMs, inPlace: true, since: Date.now() });
+          setAway({ firstMs: reason.retryAfterMs, inPlace: true, since: Date.now(), reason: reason.reason });
           return;
         }
         setLoadFailed(true);
@@ -690,6 +695,7 @@ export function InterviewPage({
             firstMs: reason.retryAfterMs,
             inPlace: stage === "asking" || stage === "notEnough",
             since: Date.now(),
+            reason: reason.reason,
           });
         } else if (isLost(reason)) {
           setError(options.lost ?? LOST_DEFAULT);
@@ -794,7 +800,13 @@ export function InterviewPage({
         } catch (reason) {
           // Away again already: dozing again, watched afresh.
           if (reason instanceof AwayError)
-            return () => setAway({ firstMs: reason.retryAfterMs, inPlace: true, since: Date.now() });
+            return () =>
+              setAway({
+                firstMs: reason.retryAfterMs,
+                inPlace: true,
+                since: Date.now(),
+                reason: reason.reason,
+              });
           return () => {
             setAway(null);
             setLoadFailed(true);
@@ -838,7 +850,8 @@ export function InterviewPage({
     // under the site's own header; mid-interview the Librarian dozes in the question's place. Either way, once
     // /status says they're back the page looks again, and the API carries on where it stopped.
     const writingAway = (state?.stage === "drafting" || state?.stage === "writing") && Boolean(state.away);
-    if ((away && !away.inPlace) || writingAway)
+    if ((away && !away.inPlace) || writingAway) {
+      const why = away?.reason ?? (state && "awayReason" in state ? state.awayReason : undefined);
       return (
         <AppShell>
           <ErrorPage
@@ -846,11 +859,20 @@ export function InterviewPage({
             kind="away"
             firstLookMs={away?.firstMs}
             prepareBack={prepareBack(false)}
+            note={why && AWAY_WHY[why]}
           />
         </AppShell>
       );
+    }
     if (away)
-      return <AwayInPlace key={away.since} firstLookMs={away.firstMs} prepareBack={prepareBack(true)} />;
+      return (
+        <AwayInPlace
+          key={away.since}
+          why={away.reason && AWAY_WHY[away.reason]}
+          firstLookMs={away.firstMs}
+          prepareBack={prepareBack(true)}
+        />
+      );
 
     // Reopening: from My book, on a book that's on the shelf. Nothing is open until they press Start.
     if (adding && (!state || state.stage === "done" || state.stage === "nothing")) {
@@ -1715,11 +1737,28 @@ function AtLimit({
 }
 
 const AWAY_LINE = "I’ve stepped away for a little while. Everything you’ve said is kept.";
+// What's wrong, in smaller text under the line: only an outage clears by itself; the rest the team has to fix.
+const AWAY_ACCOUNT =
+  "There’s a problem with the AI account Trove uses. It’s ours to fix, and trying again won’t help until we do.";
+const AWAY_WHY: Record<AwayReason, string> = {
+  outage: "The AI service I write with isn’t answering right now. This usually clears in a few minutes.",
+  billing: AWAY_ACCOUNT,
+  auth: AWAY_ACCOUNT,
+  budget: AWAY_ACCOUNT,
+};
 /** The Librarian away mid-interview (ErrorPages, "The Librarian away, in place"): the line in the question's place
  *  under "The interview", with no small spectacles beside it, one red Browse the shelf, and the dozing Librarian
  *  where the answer box was, on a dusk-blue floor. Words typed in the box stay saved for the next visit. Once they're
  *  back, Wake plays and the screen eases back to the interview's own (useWaking). */
-function AwayInPlace({ firstLookMs, prepareBack }: { firstLookMs: number | null; prepareBack: PrepareBack }) {
+function AwayInPlace({
+  why,
+  firstLookMs,
+  prepareBack,
+}: {
+  why?: string;
+  firstLookMs: number | null;
+  prepareBack: PrepareBack;
+}) {
   const [typing, setTyping] = useState(() => !reducedMotion());
   const [back, setBack] = useState(false);
   useWhenBack(!back, () => setBack(true), firstLookMs);
@@ -1738,6 +1777,7 @@ function AwayInPlace({ firstLookMs, prepareBack }: { firstLookMs: number | null;
         typing ? <TypedQuestion text={AWAY_LINE} after={0} onDone={() => setTyping(false)} /> : AWAY_LINE
       }
     >
+      {why && <p className="iv-note">{why}</p>}
       <div className="iv-limit">
         <Link to="/" className="button button-primary iv-limit-go">
           Browse the shelf

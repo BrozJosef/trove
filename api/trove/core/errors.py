@@ -13,12 +13,14 @@ AI_AWAY_DETAIL = "The Librarian has stepped away for a little while. Nothing you
 
 
 class AIUnavailable(HTTPException):
-    """503 `{"detail", "code": "ai_unavailable"}`, with Retry-After when known: anything that can't work
-    without the AI says so this way. ai.client.AIAway is one; raise this directly for other reasons."""
+    """503 `{"detail", "code": "ai_unavailable", "reason"}`, with Retry-After when known: anything that can't work
+    without the AI says so this way. ai.client.AIAway is one; raise this directly for other reasons. `reason` is
+    one of ai.client.REASONS, so the web can say in plain words what's wrong; unset, it's the key that's missing."""
 
-    def __init__(self, detail: str = AI_AWAY_DETAIL, retry_after: float | None = None):
+    def __init__(self, detail: str = AI_AWAY_DETAIL, retry_after: float | None = None, reason: str = "auth"):
         headers = {"Retry-After": str(max(1, round(retry_after)))} if retry_after is not None else None
         super().__init__(status_code=503, detail=detail, headers=headers)
+        self.reason = reason
 
 
 class CodedError(HTTPException):
@@ -39,7 +41,9 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AIUnavailable)
     async def ai_unavailable(request: Request, error: AIUnavailable) -> JSONResponse:
         return JSONResponse(
-            status_code=503, content={"detail": error.detail, "code": AI_UNAVAILABLE}, headers=error.headers
+            status_code=503,
+            content={"detail": error.detail, "code": AI_UNAVAILABLE, "reason": error.reason},
+            headers=error.headers,
         )
 
     @app.exception_handler(PyMongoError)

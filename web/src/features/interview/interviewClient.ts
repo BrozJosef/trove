@@ -1,3 +1,4 @@
+import type { AwayReason } from "../../api/errors";
 // What the interview screens need from the backend. The screens talk only to this interface, so the
 // local fake (fakeInterviewClient.ts) and the real API client are interchangeable.
 
@@ -131,7 +132,7 @@ export type InterviewState =
     }
   | { id: string; stage: "done"; book: DraftBook }
   /** The changes are being written in the background; `away`, they wait for the Librarian to come back. */
-  | { id: string; stage: "writing"; away?: boolean }
+  | { id: string; stage: "writing"; away?: boolean; awayReason?: AwayReason }
   /** The first book's titles or chapters are being written, and the page was refreshed or left. */
   | {
       id: string;
@@ -140,6 +141,7 @@ export type InterviewState =
       failed?: boolean;
       /** The writing stopped because the Librarian is away; it carries on once they're back and the page looks. */
       away?: boolean;
+      awayReason?: AwayReason;
       retryTitle?: string;
       /** While the book is written: the three titles and the design chosen at the reveal, for the waiting book. */
       titles?: TitleOption[];
@@ -252,6 +254,7 @@ export class AwayError extends InterviewError {
   constructor(
     /** When to look again, from the 503's Retry-After; null when it gave none. */
     readonly retryAfterMs: number | null = null,
+    readonly reason?: AwayReason,
   ) {
     super("The Librarian has stepped away for a little while.");
   }

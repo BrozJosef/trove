@@ -122,8 +122,11 @@ export function ErrorPage({
   onBack,
   prepareBack,
   firstLookMs,
+  note,
 }: {
   kind: ErrorKind;
+  /** A plain explanation in smaller text under the line. */
+  note?: string | null;
   /** "broke": the request id's last four characters, shown as "Ref. 7Q2X". */
   refId?: string | null;
   /** "broke" and "offline": what Try again does. Without it, the page reloads. */
@@ -210,6 +213,7 @@ export function ErrorPage({
         <h1 className="err-line">
           {typed ? spec.line : <TypedLine text={spec.line} onDone={() => setTyped(true)} />}
         </h1>
+        {note && <p className="err-note">{note}</p>}
         <div className="err-ways" data-shown={typed || undefined}>
           {ways.map((way, index) => (
             <WayButton key={way.label} way={way} primary={index === 0} />

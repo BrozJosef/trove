@@ -185,6 +185,8 @@ def interview_view(interview: dict, book: dict | None = None) -> InterviewRespon
         # (`ready_for_reveal`), and the member can always leave and come back.
         can_finish = False
     selection_status, selection_blurb = selection_blurb_state(proposal)
+    step_status = write_state(interview) if stage in ("drafting", "finishing") else None
+    revising_status = revision_status(interview) if stage == "revising" else None
     dropped = interview.get("dropped_for_names", False)
     return InterviewResponse(
         stage=stage,
@@ -210,10 +212,11 @@ def interview_view(interview: dict, book: dict | None = None) -> InterviewRespon
         if stage in ("choosing", "finishing", "reviewing") and interview.get("draft")
         else None,
         blurb=book.get("blurb") if book else (interview.get("draft") or {}).get("blurb"),
-        step_status=write_state(interview) if stage in ("drafting", "finishing") else None,
+        step_status=step_status,
+        away_reason=breaker.reason if "away" in (step_status, revising_status) else None,
         chosen_title=interview.get("chosen_title") if stage == "finishing" else None,
         inside_ready=inside_ready(interview) if stage in ("choosing", "finishing") else None,
-        revision_status=revision_status(interview) if stage == "revising" else None,
+        revision_status=revising_status,
         approved_changes=proposal.get("choices") if proposal else None,
         selection_blurb_status=selection_status,
         selection_blurb=selection_blurb,

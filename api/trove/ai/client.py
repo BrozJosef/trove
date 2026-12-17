@@ -39,8 +39,7 @@ class AIAway(AIUnavailable):
     after the SDK's own retries. `reason` is one of REASONS. A refusal or a rate limit (429) is never away."""
 
     def __init__(self, reason: str, retry_after: float):
-        super().__init__(retry_after=retry_after)
-        self.reason = reason
+        super().__init__(retry_after=retry_after, reason=reason)
 
 
 # What each kind of away means, and how long calls are held back after one. An outage (5xx, 529, no

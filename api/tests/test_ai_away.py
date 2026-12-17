@@ -266,7 +266,7 @@ async def test_starting_while_away_still_opens_and_the_answer_is_the_shared_503(
     # The answer is saved; its question is held back until the hold ends.
     response = await send_answer(client, headers, "Something I'd hate to retype.")
     assert response.status_code == 503
-    assert response.json() == {"detail": AI_AWAY_DETAIL, "code": "ai_unavailable"}
+    assert response.json() == {"detail": AI_AWAY_DETAIL, "code": "ai_unavailable", "reason": "billing"}
     assert response.headers["Retry-After"] == "600"
     assert len(response.headers["X-Request-Id"]) == 10
     assert (await database.interviews.find_one({}))["turns"][0]["answer"] == "Something I'd hate to retype."

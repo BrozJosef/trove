@@ -5094,6 +5094,23 @@
             ],
             "title": "Step Status"
           },
+          "away_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "outage",
+                  "billing",
+                  "auth",
+                  "budget"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away Reason"
+          },
           "chosen_title": {
             "anyOf": [
               {
