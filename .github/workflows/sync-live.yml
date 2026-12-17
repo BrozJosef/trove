@@ -1,8 +1,10 @@
-name: Release to the live site
+name: Copy main to the live site
 
-# The team works in r6vie/senior_capstone. trovelibrary.com deploys from BrozJosef/trove, which only ever follows it,
-# and only when Josef runs this there. The file reaches both repositories, and does its work only in the second. See docs/deploy.md, "Two repositories".
+# The team works in r6vie/senior_capstone. trovelibrary.com deploys from BrozJosef/trove, which only ever follows it.
+# This file reaches both repositories, and does its work only in the second. See docs/deploy.md, "Two repositories".
 on:
+  schedule:
+    - cron: "*/5 * * * *" # GitHub often starts these late. Run it from the Actions tab to copy at once.
   workflow_dispatch:
 
 permissions:
@@ -38,7 +40,7 @@ jobs:
           passed=$(gh api "repos/$SOURCE/commits/$new/check-runs" \
             --jq '[.check_runs[] | select((.name == "api" or .name == "web") and .conclusion == "success") | .name] | unique | length')
           if [ "$passed" != 2 ]; then
-            echo "::error::CI hasn't passed on $new. Nothing was released."
-            exit 1
+            echo "CI hasn't passed on $new yet. Looking again next time."
+            exit 0
           fi
           git push origin "$new:refs/heads/main"
