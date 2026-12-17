@@ -1,5 +1,5 @@
 import { api } from "../../api/client";
-import { errorMessage, isAway, NO_CONNECTION, retryAfterMs } from "../../api/errors";
+import { awayReason, errorMessage, isAway, NO_CONNECTION, retryAfterMs } from "../../api/errors";
 import type { components } from "../../api/schema";
 import {
   AwayError,
@@ -69,7 +69,8 @@ function unwrap<T>({ data, error, response }: Result<T>): T {
   // A member never sees the API's own words for a 503, which can name a database. A developer does: on their
   // machine it's usually a missing ANTHROPIC_API_KEY, and the API says exactly that.
   // The Librarian away is a state of the interview, not an error message: the page shows the dozing Librarian.
-  if (response?.status === 503 && isAway(error)) throw new AwayError(retryAfterMs(response, 600));
+  if (response?.status === 503 && isAway(error))
+    throw new AwayError(retryAfterMs(response, 600), awayReason(error));
   if (response?.status === 503) {
     const why = import.meta.env.DEV && typeof detail === "string" ? detail : SOMETHING_WRONG;
     throw new InterviewError(why);
@@ -190,6 +191,7 @@ async function toState(response: InterviewResponse, retried = false): Promise<In
         about: "titles",
         failed: response.step_status === "failed",
         away: response.step_status === "away",
+        awayReason: response.away_reason ?? undefined,
         closingLine: response.closing_line ?? undefined,
       };
     case "finishing":
@@ -199,6 +201,7 @@ async function toState(response: InterviewResponse, retried = false): Promise<In
         about: "book",
         failed: response.step_status === "failed",
         away: response.step_status === "away",
+        awayReason: response.away_reason ?? undefined,
         retryTitle: String(
           Math.max(
             0,
@@ -228,7 +231,8 @@ async function toState(response: InterviewResponse, retried = false): Promise<In
         : myBook();
     case "revising":
       if (!response.changes) {
-        if (response.revision_status === "away") return { id: ID, stage: "writing", away: true };
+        if (response.revision_status === "away")
+          return { id: ID, stage: "writing", away: true, awayReason: response.away_reason ?? undefined };
         return { id: ID, stage: response.revision_status === "failed" ? "writeFailed" : "writing" };
       }
       return {

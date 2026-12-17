@@ -1279,6 +1279,9 @@ One `ErrorPage` component with a `kind`, under the site's normal header. The bac
   "Browse the shelf". The dozing spectacles (Rest) stand where the answer box was, on a dusk-blue floor: desktop
   420px wide, 200px above the bottom; phone 250px wide in a band at the top, the words under it. The draft in the
   box is kept for when the Librarian is back.
+- **Why they're away** (Daniel, 2026-12-16): under the line, here and on the full page, one smaller plain sentence
+  (14px, `--ink-2`): an outage "usually clears in a few minutes"; a key, credit or budget problem is "ours to fix".
+  No error text, codes or provider names.
 - **Search: build only the spectacles.** The one new thing is the Librarian dozing at the end of the open field
   (Rest, 40px wide, just before Esc). The search page on the board is a sketch, not a design: search stays exactly as
   built, the Librarian's note simply doesn't come, and nothing else changes. No message.

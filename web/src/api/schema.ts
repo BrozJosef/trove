@@ -2170,6 +2170,8 @@ export interface components {
             blurb: string | null;
             /** Step Status */
             step_status: ("writing" | "failed" | "away") | null;
+            /** Away Reason */
+            away_reason?: ("outage" | "billing" | "auth" | "budget") | null;
             /** Chosen Title */
             chosen_title: string | null;
             /** Inside Ready */
