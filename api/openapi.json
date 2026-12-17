@@ -440,7 +440,7 @@
           "Accounts"
         ],
         "summary": "Update My Context",
-        "description": "Record student, alumni or not-part-of-CWRU, and founder context. It never restricts who the member can meet.",
+        "description": "Record student, alumni or not-part-of-CWRU. It never restricts who the member can meet.",
         "operationId": "update_my_context_auth_me_context_put",
         "requestBody": {
           "content": {
@@ -6141,18 +6141,24 @@
             "title": "Affiliations"
           },
           "founder": {
-            "type": "boolean",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Founder"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "affiliations",
-          "founder"
+          "affiliations"
         ],
         "title": "MemberContextUpdate",
-        "description": "How the member relates to CWRU (student, alumni, both, or not part of CWRU), plus founder status.\nNeither limits who they can meet."
+        "description": "How the member relates to CWRU (student, alumni, both, or not part of CWRU). It doesn't limit who they can\nmeet. Founder is no longer asked: left out, a stored value stays."
       },
       "Message": {
         "properties": {
@@ -7770,6 +7776,16 @@
             "maxLength": 60,
             "minLength": 1,
             "title": "Last Name"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhoAreYou"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -8429,6 +8445,71 @@
           "code"
         ],
         "title": "VerifyRequest"
+      },
+      "WhoAreYou": {
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "class_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 1900.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class Year"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "student",
+              "professional"
+            ],
+            "title": "Role"
+          },
+          "affiliation": {
+            "type": "string",
+            "enum": [
+              "current_student",
+              "alumni"
+            ],
+            "title": "Affiliation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "affiliation"
+        ],
+        "title": "WhoAreYou",
+        "description": "What \"Who are you?\" asks before there's an account. Trove is for CWRU students and alumni, so there is no\n\"no\" to send. A soft block: the answer is the person's own word."
       },
       "WordsEvent": {
         "properties": {
