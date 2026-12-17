@@ -23,6 +23,7 @@ from tests.test_ai_away import (
 )
 from tests.test_interview import answer_to_the_end
 from trove.ai import usage
+from trove.ai.client import breaker
 from trove.core.errors import AI_AWAY_DETAIL
 
 CASES = {
@@ -67,3 +68,16 @@ async def test_writing_that_stopped_for_an_away_librarian_says_why(client, heade
 
     assert state["step_status"] == "away"
     assert state["away_reason"] == "billing"
+
+
+async def test_writing_stopped_before_a_restart_still_has_a_reason(
+    client, headers, failures, fake_engine, monkeypatch
+):
+    await client.post("/interview", json={}, headers=headers)
+    await answer_to_the_end(client, headers, fake_engine)
+    failures.append(billing())
+    await client.post("/interview/finish", headers=headers)
+    breaker.reset()  # What a restart does, here with no AI able to answer afterwards.
+    monkeypatch.setattr("trove.interview.service.librarian_status", lambda: "away")
+
+    assert (await client.get("/interview", headers=headers)).json()["away_reason"] == "auth"

@@ -213,7 +213,8 @@ def interview_view(interview: dict, book: dict | None = None) -> InterviewRespon
         else None,
         blurb=book.get("blurb") if book else (interview.get("draft") or {}).get("blurb"),
         step_status=step_status,
-        away_reason=breaker.reason if "away" in (step_status, revising_status) else None,
+        # A restart forgets the breaker's reason but not the stopped writing: then nothing can answer at all.
+        away_reason=(breaker.reason or "auth") if "away" in (step_status, revising_status) else None,
         chosen_title=interview.get("chosen_title") if stage == "finishing" else None,
         inside_ready=inside_ready(interview) if stage in ("choosing", "finishing") else None,
         revision_status=revising_status,
