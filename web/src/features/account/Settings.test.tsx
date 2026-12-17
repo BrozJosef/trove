@@ -177,15 +177,24 @@ describe("Settings", () => {
     fireEvent.click(screen.getByLabelText("Current student"));
     await waitFor(() =>
       expect(api.PUT).toHaveBeenLastCalledWith("/auth/me/context", {
-        body: { affiliations: ["current_student"], founder: false },
+        body: { affiliations: ["current_student"] },
       }),
     );
-    fireEvent.click(screen.getByLabelText("I am a founder"));
+    fireEvent.click(screen.getByLabelText("Alumni"));
     await waitFor(() =>
       expect(api.PUT).toHaveBeenLastCalledWith("/auth/me/context", {
-        body: { affiliations: ["current_student"], founder: true },
+        body: { affiliations: ["current_student", "alumni"] },
       }),
     );
+  });
+
+  it("is titled At CWRU, and no longer asks whether a member is a founder", () => {
+    auth.user = { ...auth.user, affiliations: ["alumni"], founder: true };
+    show();
+    expect(screen.getAllByText("At CWRU").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Your place at CWRU")).toBeNull();
+    expect(screen.queryByLabelText("I am a founder")).toBeNull();
+    // An answer given earlier is neither shown nor changed: saving a place leaves it out of the request.
   });
 
   it("saves city, program and class year on leaving a field, shown as kept, clearing an emptied one", async () => {
@@ -199,9 +208,9 @@ describe("Settings", () => {
     };
     api.PUT.mockImplementation(async (_path: string, { body }: { body: unknown }) => ({ data: body }));
     show();
-    expect((screen.getByLabelText("City") as HTMLInputElement).value).toBe("Akron");
+    expect((screen.getByLabelText("City and state") as HTMLInputElement).value).toBe("Akron");
     expect((screen.getByLabelText("Class year") as HTMLInputElement).value).toBe("2019");
-    fireEvent.change(screen.getByLabelText("City"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("City and state"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("Program"), { target: { value: "MBA " } });
     fireEvent.blur(screen.getByLabelText("Program"));
     expect(api.PUT).toHaveBeenCalledWith("/auth/me/cwru", {
@@ -209,7 +218,7 @@ describe("Settings", () => {
     });
     expect(await screen.findByText("✓ Saved")).toBeTruthy();
     // Leaving again with nothing changed sends nothing.
-    fireEvent.blur(screen.getByLabelText("City"));
+    fireEvent.blur(screen.getByLabelText("City and state"));
     expect(api.PUT).toHaveBeenCalledTimes(1);
   });
 
@@ -236,29 +245,7 @@ describe("Settings", () => {
     expect(api.PUT).not.toHaveBeenCalled();
   });
 
-  it("rests founder, dimmed and silent, until a place is ticked, then saves it", async () => {
-    api.PUT.mockImplementation(async (_path: string, { body }: { body: unknown }) => ({ data: body }));
-    show();
-    const founder = screen.getByLabelText("I am a founder") as HTMLInputElement;
-    expect(founder.getAttribute("aria-disabled")).toBe("true");
-    expect(founder.disabled).toBe(false);
-    expect(screen.getByText("Choose your place at CWRU first").className).toBe("visually-hidden");
-    fireEvent.click(founder);
-    expect(founder.checked).toBe(false);
-    expect(api.PUT).not.toHaveBeenCalled();
-    expect(screen.queryByRole("alert")).toBeNull();
-
-    fireEvent.click(screen.getByLabelText("Alumni"));
-    expect(founder.hasAttribute("aria-disabled")).toBe(false);
-    fireEvent.click(founder);
-    await waitFor(() =>
-      expect(api.PUT).toHaveBeenLastCalledWith("/auth/me/context", {
-        body: { affiliations: ["alumni"], founder: true },
-      }),
-    );
-  });
-
-  it("lets a member say they are not part of CWRU, which clears student and alumni", async () => {
+  it("still lets a member who joined before the rule say they are not part of CWRU, which clears student and alumni", async () => {
     api.PUT.mockImplementation(async (_path: string, { body }: { body: unknown }) => ({ data: body }));
     show();
     const student = screen.getByLabelText("Current student") as HTMLInputElement;
@@ -269,7 +256,7 @@ describe("Settings", () => {
     expect(outside.checked).toBe(true);
     await waitFor(() =>
       expect(api.PUT).toHaveBeenLastCalledWith("/auth/me/context", {
-        body: { affiliations: ["not_cwru"], founder: false },
+        body: { affiliations: ["not_cwru"] },
       }),
     );
   });

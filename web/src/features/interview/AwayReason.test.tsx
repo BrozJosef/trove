@@ -56,7 +56,7 @@ function open() {
   render(
     <AuthProvider>
       <MemoryRouter>
-        <InterviewPage client={apiInterviewClient} saveMemberContext={async () => undefined} />
+        <InterviewPage client={apiInterviewClient} saveMemberDetails={async () => undefined} />
       </MemoryRouter>
     </AuthProvider>,
   );

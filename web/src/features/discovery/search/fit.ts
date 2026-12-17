@@ -42,6 +42,16 @@ export const frontHeight = (W: number) => FRONT_SHOWN * W * BOOK_RATIO;
 /** `roomy` at no squeeze, `tight` at full squeeze. */
 export const between = (roomy: number, tight: number, squeeze: number) => roomy + (tight - roomy) * squeeze;
 
+// The front book's most, as a share of the height under the header: in a short window the books get smaller before
+// they crowd the line, and more of the fan shows (Josef, 2026-12-16). At the design's own heights it changes nothing.
+const SHARE = { phone: 0.46, desk: 0.56 };
+/** The width the books are fitted from: the design's, or less in a short window. */
+export function widest(pageH: number, header: number, designW: number, minW: number, phone: boolean): number {
+  if (pageH <= header) return designW;
+  const share = (SHARE[phone ? "phone" : "desk"] * (pageH - header)) / (FRONT_SHOWN * BOOK_RATIO);
+  return Math.min(designW, Math.max(minW, Math.floor(share)));
+}
+
 /** The fit for a page `pageH` tall (the window under nothing: the header is part of the page). */
 export function fitStage(pageH: number, stack: Stack, designW: number, minW: number): Fit {
   if (pageH <= 0) return { squeeze: 0, W: designW, line: true };
@@ -53,6 +63,43 @@ export function fitStage(pageH: number, stack: Stack, designW: number, minW: num
   if (W >= minW) return { squeeze: 1, W, line: true };
   // At their smallest the books stay so; the line goes rather than meet them, where it may.
   return { squeeze: 1, W: minW, line: stack.lineless === undefined };
+}
+
+// A touch keyboard covers the bottom of the page, so search fits what is left above it: the books stand on the keyboard's
+// top edge as they do on the page's, and get smaller so more of the fan shows and the spectacles keep their air (Josef,
+// 2026-12-16). Where the line still has room (a tall tablet), the stage above the keyboard is fitted like any window of
+// that height. Where it hasn't (every phone), the line goes, and the books take this share of the height, the
+// spectacles the rest.
+const KEYS_SHARE = 0.58;
+/** The smallest the books get over a keyboard. */
+export const KEYS_MIN_W = 72;
+
+/** How much of the layer under the header (its `height`) a touch keyboard covers. Measured against the layer's own
+ *  bottom, which on iOS Safari ends above the toolbar, where the window does not. */
+export function coveredBy(keyboard: number, header: number, height: number): number {
+  if (keyboard <= 0) return 0;
+  const viewport = window.visualViewport;
+  return viewport ? Math.max(0, header + height - (viewport.offsetTop + viewport.height)) : keyboard;
+}
+
+/** The fit above a keyboard, for a page that ends at its top edge (`pageH`), with books `W` wide when it is down. */
+export function fitAboveKeys(
+  pageH: number,
+  header: number,
+  stack: Stack,
+  W: number,
+  minW: number,
+  keepsLine: boolean,
+): Fit {
+  const whole = fitStage(
+    pageH,
+    stack,
+    Math.min(W, Math.floor((0.5 * (pageH - header)) / (FRONT_SHOWN * BOOK_RATIO))),
+    minW,
+  );
+  if (keepsLine && whole.squeeze < 1) return whole;
+  const share = Math.floor((KEYS_SHARE * (pageH - header)) / (FRONT_SHOWN * BOOK_RATIO));
+  return { squeeze: 1, W: Math.min(W, Math.max(KEYS_MIN_W, share)), line: false };
 }
 
 /** Under the Librarian's question, page y: where the front book's top would stand, where the panel ends, and where the

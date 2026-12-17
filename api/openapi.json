@@ -6202,7 +6202,7 @@
           "affiliations"
         ],
         "title": "MemberContextUpdate",
-        "description": "How the member relates to CWRU (student, alumni, both, or not part of CWRU). It doesn't limit who they can\nmeet. Founder is no longer asked: left out, a stored value stays."
+        "description": "How the member relates to CWRU (student, alumni, both, or not part of CWRU). It doesn't limit who they can\nmeet. Founder is optional: left out, a stored value stays."
       },
       "Message": {
         "properties": {
@@ -8583,31 +8583,27 @@
             ],
             "title": "Class Year"
           },
-          "role": {
-            "type": "string",
-            "enum": [
-              "student",
-              "professional"
-            ],
-            "title": "Role"
-          },
-          "affiliation": {
-            "type": "string",
-            "enum": [
-              "current_student",
-              "alumni"
-            ],
-            "title": "Affiliation"
+          "affiliations": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "current_student",
+                "alumni"
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Affiliations"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "role",
-          "affiliation"
+          "affiliations"
         ],
         "title": "WhoAreYou",
-        "description": "What \"Who are you?\" asks before there's an account. Trove is for CWRU students and alumni, so there is no\n\"no\" to send. A soft block: the answer is the person's own word."
+        "description": "What Join asks before there's an account: \"At CWRU\", Student, Alum, or both. For now only people who study or\nstudied at CWRU can join (docs/trove.md \u00a79.2), so there is no \"not part of CWRU\" to send."
       },
       "WordsEvent": {
         "properties": {

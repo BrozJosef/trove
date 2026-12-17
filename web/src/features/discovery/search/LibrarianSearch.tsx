@@ -258,11 +258,15 @@ export function LibrarianSearch({
     if (open && joining && narrow) triggerRef.current?.blur();
   }, [open]);
 
-  // A phone's keyboard: the wheel rises so the front book stays whole above it.
+  // A touch keyboard: the books get smaller and rise, so they peek out from behind it (a phone or a tablet).
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!open || !viewport) return;
-    const update = () => setKeyboard(Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop));
+    // Zoomed in, the viewport is smaller with no keyboard there.
+    const update = () =>
+      setKeyboard(
+        viewport.scale > 1.01 ? 0 : Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop),
+      );
     update();
     // iOS shrinks the visual viewport and then pans it (a scroll, not a resize): both move the keyboard's edge, and
     // a lift measured between them overshoots (QC 2026-12-07).

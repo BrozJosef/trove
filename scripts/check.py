@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run every check CI runs, in the same order. Run this before every commit:
+"""Run every check CI runs, in the same order. Run this before every push:
 
     python3 scripts/check.py          # check everything
     python3 scripts/check.py --fix    # also auto-fix formatting and lint first
@@ -7,6 +7,8 @@
 Exits non-zero on the first failure, printing which step failed.
 """
 
+import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -35,7 +37,16 @@ def steps(fix: bool) -> list[tuple[str, list[str], Path]]:
     return (fixes if fix else []) + checks
 
 
+def warn_if_tests_are_remote() -> None:
+    env = ROOT / ".env"
+    lines = env.read_text().splitlines() if env.exists() else []
+    set_in_env = any(re.match(r"TROVE_TEST_MONGODB_URI=\s*\S", line) for line in lines)
+    if not (os.environ.get("TROVE_TEST_MONGODB_URI") or set_in_env):
+        print('No local test database: the API tests may take an hour. CONTRIBUTING.md, "Tests", sets one up.', flush=True)
+
+
 def main() -> int:
+    warn_if_tests_are_remote()
     for name, command, cwd in steps(fix="--fix" in sys.argv):
         print(f"\n==> {name}", flush=True)
         if subprocess.run(command, cwd=cwd).returncode != 0:

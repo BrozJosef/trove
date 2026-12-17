@@ -1266,7 +1266,7 @@
     "SysComponents1.dc.html": {
       "h": 2700,
       "page": "system",
-      "title": "2 · Components: actions and forms",
+      "title": "Old (Nov 2026), not to be built from · 2 · Components: actions and forms",
       "w": 1440,
       "x": 1520,
       "y": 1180
@@ -1274,7 +1274,7 @@
     "SysComponents2.dc.html": {
       "h": 3500,
       "page": "system",
-      "title": "3 · Components: content and structure",
+      "title": "Old (Nov 2026), not to be built from · 3 · Components: content and structure",
       "w": 1440,
       "x": 0,
       "y": 4160
@@ -1282,7 +1282,7 @@
     "SysFoundations.dc.html": {
       "h": 2900,
       "page": "system",
-      "title": "1 · Foundations: color, type, space, tone, motion",
+      "title": "Old (Nov 2026), not to be built from · 1 · Foundations: color, type, space, tone, motion",
       "w": 1440,
       "x": 0,
       "y": 1180
@@ -1290,7 +1290,7 @@
     "SysRules.dc.html": {
       "h": 2600,
       "page": "system",
-      "title": "4 · How to use it: fixed, default, free",
+      "title": "Old (Nov 2026), not to be built from · 4 · How to use it: fixed, default, free",
       "w": 1440,
       "x": 1520,
       "y": 4160
@@ -1298,7 +1298,7 @@
     "SysShelf.dc.html": {
       "h": 1100,
       "page": "system",
-      "title": "Reference screen · The shelf",
+      "title": "Old (Nov 2026), not to be built from · Reference screen · The shelf",
       "w": 1440,
       "x": 0,
       "y": 0
@@ -1306,7 +1306,7 @@
     "SysSignIn.dc.html": {
       "h": 900,
       "page": "system",
-      "title": "Reference screen · Sign in",
+      "title": "Old (Nov 2026), not to be built from · Reference screen · Sign in",
       "w": 1440,
       "x": 1520,
       "y": 0
@@ -2054,6 +2054,22 @@
       "w": 1760,
       "x": 1880,
       "y": 0
+    },
+    "StarterScreen.dc.html": {
+      "h": 5046,
+      "page": "system",
+      "title": "Starter screen · copy this for a new screen (2026-12-16)",
+      "w": 1760,
+      "x": -1860,
+      "y": 0
+    },
+    "JoinCwru.dc.html": {
+      "h": 7833,
+      "page": "auth",
+      "title": "Join, with the CWRU question on it (approved by Josef 2026-12-16)",
+      "w": 1760,
+      "x": 6000,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -2477,7 +2493,9 @@
     "BrandMore.dc.html",
     "SearchRefine.dc.html",
     "CoverNamesTune.dc.html",
-    "PickEmpty.dc.html"
+    "PickEmpty.dc.html",
+    "StarterScreen.dc.html",
+    "JoinCwru.dc.html"
   ],
   "pages": [
     {

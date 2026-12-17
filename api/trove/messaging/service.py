@@ -213,7 +213,7 @@ async def post_note(
 ) -> dict | None:
     """Post a short app note into an accepted checkout's thread, such as a confirmed meeting time.
 
-    For other features (docs/plan.md, "Contracts"). Notes show differently from people's messages and
+    For other features (docs/architecture.md). Notes show differently from people's messages and
     count as new for both people. Returns the note, or None (posting nothing) if the thread isn't open.
     To email both people about it, pass the note to `email_new_message` as a background task.
 

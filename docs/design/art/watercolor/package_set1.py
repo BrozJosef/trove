@@ -14,7 +14,7 @@ from PIL import Image
 sys.path.insert(0, ".")
 from ink import ink_for
 
-OUT = "set-1"
+OUT = "../../archive/art/watercolor/set-1"
 # key, name, cover render, page render, the book's own dark ink (the cover's title takes cream or this, by the paint)
 ARTS = [
     ("mesa", "Desert butte at dusk", "mesa-xl", "page-mesa", "#3a2c3a"),

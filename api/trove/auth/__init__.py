@@ -1,4 +1,5 @@
-"""Accounts and sign-in: email + password, revocable bearer sessions, and attempt limits.
+"""Accounts and sign-in: email + password, sessions in an HttpOnly cookie, and attempt limits.
+A bearer token still works, for scripts and the API docs.
 
 Also the member's settings: their student/alumni context, the contact details shared
 on a yes (`contact_details_of`), the email switch, and deleting the account (other features clean

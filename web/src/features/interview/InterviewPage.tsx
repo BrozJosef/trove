@@ -11,13 +11,7 @@ import { ErrorPage, type PrepareBack, useWaking } from "../../ui/ErrorPage";
 import { type ExpressionName, LibrarianRig } from "../../ui/rig";
 import { ONCE } from "../../ui/rig/expressions";
 import { usePageTitle } from "../../ui/usePageTitle";
-import {
-  type Affiliation,
-  type CwruDetails,
-  cwruBody,
-  cwruDetailsOf,
-  type MemberContext,
-} from "../account/MemberContextFields";
+import { type CwruDetails, cwruBody, cwruDetailsOf } from "../account/MemberContextFields";
 import { useAuth } from "../auth/AuthProvider";
 import { joinReturn, setJoinReturn } from "../auth/joinReturn";
 import { ReviewOwnBook } from "../book/ReviewOwnBook";
@@ -246,21 +240,17 @@ function placeOf(state: InterviewState | null): string {
   return state.stage === "drafting" && state.failed ? "draftingFailed" : state.stage;
 }
 
-async function saveContext(context: MemberContext, details: CwruDetails): Promise<void> {
-  const [placed, detailed] = await Promise.all([
-    api.PUT("/auth/me/context", { body: context }),
-    api.PUT("/auth/me/cwru", { body: cwruBody(details) }),
-  ]);
-  if (!placed.data) throw new InterviewError(errorMessage(placed.error));
+async function saveDetails(details: CwruDetails): Promise<void> {
+  const detailed = await api.PUT("/auth/me/cwru", { body: cwruBody(details) });
   if (!detailed.data) throw new InterviewError(errorMessage(detailed.error));
 }
 
 export function InterviewPage({
   client = apiInterviewClient,
-  saveMemberContext,
+  saveMemberDetails,
 }: {
   client?: InterviewClient;
-  saveMemberContext?: (context: MemberContext, details: CwruDetails) => Promise<void>;
+  saveMemberDetails?: (details: CwruDetails) => Promise<void>;
 }) {
   usePageTitle("Your interview");
   const { user, refreshUser } = useAuth();
@@ -905,10 +895,10 @@ export function InterviewPage({
     }
 
     if (!state) {
-      const persistContext =
-        saveMemberContext ??
-        (async (context: MemberContext, details: CwruDetails) => {
-          await saveContext(context, details);
+      const persistDetails =
+        saveMemberDetails ??
+        (async (details: CwruDetails) => {
+          await saveDetails(details);
           await refreshUser().catch(() => undefined);
         });
       return (
@@ -917,15 +907,13 @@ export function InterviewPage({
           busy={busy}
           error={error}
           started={Boolean(retry)}
-          initialAffiliations={user?.affiliations ?? []}
-          initialFounder={user?.founder ?? false}
           initialDetails={cwruDetailsOf(user)}
-          onStart={(resume, context, details) =>
+          onStart={(resume, details) =>
             run(
               resume ? "The Librarian is reading your résumé…" : "The Librarian is getting ready…",
               // "Already started" means an earlier press got through: load that interview rather than refuse.
               () =>
-                persistContext(context, details)
+                persistDetails(details)
                   .then(() => client.start(resume))
                   .catch(async (reason) => {
                     if (!(reason instanceof InterviewError && reason.conflict)) throw reason;
@@ -1455,8 +1443,6 @@ function StartScreen({
   busy,
   error,
   started,
-  initialAffiliations,
-  initialFounder,
   initialDetails,
   onStart,
 }: {
@@ -1465,10 +1451,8 @@ function StartScreen({
   error: string | null;
   /** The interview exists and only its first question failed, so Try again is the one way on. */
   started: boolean;
-  initialAffiliations: Affiliation[];
-  initialFounder: boolean;
   initialDetails: CwruDetails;
-  onStart: (resume: File | null, context: MemberContext, details: CwruDetails) => void;
+  onStart: (resume: File | null, details: CwruDetails) => void;
 }) {
   // Stays set through the retry's wait, so Start doesn't flash back while Try again is working.
   const [exists, setExists] = useState(started);
@@ -1486,15 +1470,7 @@ function StartScreen({
   }
 
   return (
-    <Welcome
-      userId={userId}
-      error={error}
-      busy={busy}
-      initialAffiliations={initialAffiliations}
-      initialFounder={initialFounder}
-      initialDetails={initialDetails}
-      onStart={onStart}
-    />
+    <Welcome userId={userId} error={error} busy={busy} initialDetails={initialDetails} onStart={onStart} />
   );
 }
 

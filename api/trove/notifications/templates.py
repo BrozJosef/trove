@@ -1,4 +1,4 @@
-"""The words and shape of each email Trove sends (docs/design/emails-build-2026-12-08.md, boards Emails M1 to M8 and
+"""The words and shape of each email Trove sends (docs/design/system.md, "Emails", boards Emails M1 to M8 and
 Emails2 M9 to M15). The words are the boards' own. Each returns an `Email` (email.py), which writes the HTML and the
 plain text from the same blocks.
 

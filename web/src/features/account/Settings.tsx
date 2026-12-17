@@ -89,11 +89,10 @@ function Row({
 function PlaceRow() {
   const { user, refreshUser } = useAuth();
   const [affiliations, setAffiliations] = useState<Affiliation[]>(user?.affiliations ?? []);
-  const [founder, setFounder] = useState(user?.founder ?? false);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, flash] = useSaved();
   // One save at a time, each for the latest choice, so quick ticks end where the boxes show.
-  const latest = useRef<{ affiliations: Affiliation[]; founder: boolean } | null>(null);
+  const latest = useRef<{ affiliations: Affiliation[] } | null>(null);
   const saving = useRef(false);
 
   // City, program and class year: saved on leaving a field or after a pause in typing, like the contact details.
@@ -137,8 +136,8 @@ function PlaceRow() {
     }
   }
 
-  async function save(next: { affiliations: Affiliation[]; founder: boolean }) {
-    // A member always has a place, so with none there's nothing to save (founder rests until one is ticked).
+  async function save(next: { affiliations: Affiliation[] }) {
+    // A member always has a place, so with none there's nothing to save. A founder answer given earlier stays stored.
     if (next.affiliations.length === 0) return;
     latest.current = next;
     if (saving.current) return;
@@ -160,21 +159,15 @@ function PlaceRow() {
   }
 
   return (
-    <Row label="Your place at CWRU" saved={saved}>
+    <Row label="At CWRU" saved={saved}>
       <div className="set-chips">
         <MemberContextFields
           affiliations={affiliations}
-          founder={founder}
-          founderNeedsPlace
           onAffiliationsChange={(next) => {
             // The last place stays ticked: the server keeps one, so the boxes do too.
             if (next.length === 0) return;
             setAffiliations(next);
-            void save({ affiliations: next, founder });
-          }}
-          onFounderChange={(next) => {
-            setFounder(next);
-            void save({ affiliations, founder: next });
+            void save({ affiliations: next });
           }}
         />
       </div>

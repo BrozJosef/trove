@@ -88,8 +88,7 @@ async def signup(
         "created_at": now,
     }
     if data.who is not None:
-        who = data.who.model_dump(exclude_none=True)
-        user |= {"affiliations": [who.pop("affiliation")], **who}
+        user |= data.who.model_dump(exclude_none=True)
     code = None
     if get_settings().verification_required:
         code, record = new_verification(user["_id"], now)

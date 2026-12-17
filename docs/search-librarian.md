@@ -65,7 +65,7 @@ Eval shelf: the 20 sample books and the invented alumni shelf, with search conce
 
 The must-pass misses differ from run to run (Haiku varies), so old and kept are on par.
 
-The indirect searches side by side: [search-librarian-old-vs-new.md](search-librarian-old-vs-new.md).
+The indirect searches side by side: [search-librarian-old-vs-new.md](archive/search-librarian-old-vs-new.md).
 
 ## Open
 

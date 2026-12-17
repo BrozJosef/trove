@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The December release's data steps on trove_prod, in one command (docs/notes/release-2026-12.md, steps 3-7).
+"""The December release's data steps on trove_prod, in one command (docs/archive/release-2026-12.md, steps 3-7).
 
     python3 scripts/release_data.py             # back up, then every dry run, then one summary; writes nothing
     python3 scripts/release_data.py --write     # back up again, then every write, in order, stopping at a failure
@@ -52,7 +52,7 @@ def environment() -> dict[str, str]:
         prod = ROOT / ".env.prod"
         if not prod.exists():
             sys.exit(
-                "No .env.prod. Save the production MONGODB_URI there first (docs/notes/release-2026-12.md)."
+                "No .env.prod. Save the production MONGODB_URI there first (docs/archive/release-2026-12.md)."
             )
         for line in prod.read_text().splitlines():
             key, _, value = line.partition("=")

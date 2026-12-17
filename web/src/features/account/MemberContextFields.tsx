@@ -1,4 +1,3 @@
-import { useId } from "react";
 import type { components } from "../../api/schema";
 import "./MemberContextFields.css";
 import "./CwruDetailsFields.css";
@@ -18,24 +17,11 @@ const NOT_CWRU: Affiliation = "not_cwru";
 
 export function MemberContextFields({
   affiliations,
-  founder,
   onAffiliationsChange,
-  onFounderChange,
-  founderNeedsPlace = false,
-  error,
 }: {
   affiliations: Affiliation[];
-  founder: boolean;
   onAffiliationsChange: (affiliations: Affiliation[]) => void;
-  onFounderChange: (founder: boolean) => void;
-  /** Settings saves founder with a place, so with none ticked it rests, dimmed (UI Design, 2026-12-07). */
-  founderNeedsPlace?: boolean;
-  /** What a place still needing to be chosen says, under the chips. */
-  error?: string | null;
 }) {
-  const founderOff = founderNeedsPlace && affiliations.length === 0;
-  const whyOff = useId();
-  const errorId = useId();
   function change(value: Affiliation, checked: boolean) {
     onAffiliationsChange(
       AFFILIATIONS.map((option) => option.value).filter((option) => {
@@ -47,8 +33,8 @@ export function MemberContextFields({
   }
 
   return (
-    <fieldset className="member-context" aria-describedby={error ? errorId : undefined}>
-      <legend>Your place at CWRU</legend>
+    <fieldset className="member-context">
+      <legend>At CWRU</legend>
       <div className="member-context-choices">
         {AFFILIATIONS.map(({ value, label }) => (
           <label className="choice" key={value}>
@@ -60,31 +46,7 @@ export function MemberContextFields({
             <span>{label}</span>
           </label>
         ))}
-        {/* Resting stays focusable, so a screen reader can hear why; only the words it reads are added. */}
-        <label className="choice" data-off={founderOff || undefined}>
-          <input
-            type="checkbox"
-            checked={founder}
-            aria-disabled={founderOff || undefined}
-            aria-describedby={founderOff ? whyOff : undefined}
-            // Controlled: ignoring the change while resting is enough to keep the box as it was.
-            onChange={(event) => {
-              if (!founderOff) onFounderChange(event.target.checked);
-            }}
-          />
-          <span>I am a founder</span>
-        </label>
-        {founderOff && (
-          <span id={whyOff} className="visually-hidden">
-            Choose your place at CWRU first
-          </span>
-        )}
       </div>
-      {error && (
-        <p id={errorId} className="message member-context-error" role="alert">
-          {error}
-        </p>
-      )}
     </fieldset>
   );
 }
@@ -112,7 +74,7 @@ export function cwruBody(details: CwruDetails): CwruDetailsUpdate {
 }
 export const yearUnfinished = (details: CwruDetails) => /^\d{1,3}$/.test(details.classYear.trim());
 
-/** The three optional fields under Your place at CWRU: City (where they live now, so it leads), then Program (degree
+/** The three optional fields: City and state (where they live now, so it leads), then Program (degree
  *  and field as people say it: "MBA", "BS Biomedical Engineering") and Class year. Plain text, no hints, no
  *  suggestions; they never come and go with the chips. Labels take their setting's own style (the welcome card's small
  *  caps, Settings' field labels). */
@@ -142,7 +104,7 @@ export function CwruDetailsFields({
   );
   return (
     <div className="cwru-fields">
-      {field("city", "City", { autoComplete: "address-level2", maxLength: 120 })}
+      {field("city", "City and state", { autoComplete: "off", maxLength: 120 })}
       {field("program", "Program", { autoComplete: "off", maxLength: 120 })}
       {field("classYear", "Class year", { inputMode: "numeric", autoComplete: "off", maxLength: 4 })}
     </div>

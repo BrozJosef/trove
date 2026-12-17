@@ -1,4 +1,4 @@
-"""The `books` collection and the contract functions other features call (docs/plan.md, "Contracts")."""
+"""The `books` collection and the contract functions other features call (docs/architecture.md)."""
 
 import asyncio
 import base64

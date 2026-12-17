@@ -992,7 +992,7 @@ async def past_meet_checkouts(
 
 
 async def past_meets(database: AsyncDatabase, user_id: str) -> list[dict]:
-    """Contract (docs/plan.md): the people this member has met, newest first.
+    """Contract (docs/architecture.md): the people this member has met, newest first.
 
     Each is `{"checkout_id", "other_id", "other_name", "book_id"}`, where `book_id` is the book that was
     checked out. For discovery (D4: recommend a book to someone you've met).

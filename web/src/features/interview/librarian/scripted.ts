@@ -1,4 +1,4 @@
-// The Librarian's instant moves, with no AI (docs/librarian-plan.md, Scope; LIBRARIAN_SPEC.md §8):
+// The Librarian's instant moves, with no AI (docs/archive/librarian-plan.md, Scope; LIBRARIAN_SPEC.md §8):
 // pasted or résumé-speak text is highlighted with "in your own words?", keyboard mashing gets
 // "a classic.", and contact details get a line on Send. They run in the browser the moment they apply.
 

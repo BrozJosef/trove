@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { between, fitStage, frontHeight, type Stack, underPanel } from "./fit";
+import {
+  between,
+  fitAboveKeys,
+  fitStage,
+  frontHeight,
+  KEYS_MIN_W,
+  type Stack,
+  underPanel,
+  widest,
+} from "./fit";
 
 const STACK: Stack = { roomy: 443, tight: 204, lineless: 154 };
 const front = (page: number, W: number) => page - frontHeight(W);
@@ -49,6 +58,39 @@ describe("fitting search to the window's height (Josef 2026-12-08)", () => {
       if (!was.line) expect(fit.line).toBe(false);
       was = fit;
     }
+  });
+});
+
+describe("the books in a short window (Josef 2026-12-16)", () => {
+  it("get smaller before they crowd the line, and keep the design's size at its own heights", () => {
+    expect(widest(900, 80, 300, 120, false)).toBe(300);
+    expect(widest(720, 80, 300, 120, false)).toBe(266);
+    expect(widest(750, 56, 196, 110, true)).toBe(196);
+    expect(widest(553, 56, 196, 110, true)).toBe(170);
+    expect(widest(200, 80, 300, 120, false)).toBe(120);
+  });
+});
+
+describe("search above a touch keyboard (Josef 2026-12-16)", () => {
+  const PHONE: Stack = { roomy: 359, tight: 173, lineless: 112 };
+
+  it("makes the books smaller, with the line gone and over a third of the height left for the spectacles", () => {
+    for (const page of [251, 293, 414, 486]) {
+      const fit = fitAboveKeys(page, 56, PHONE, 196, 110, false);
+      expect(fit.line).toBe(false);
+      expect(fit.W).toBeLessThan(196);
+      expect(front(page, fit.W) - 56).toBeGreaterThan(0.36 * (page - 56));
+    }
+  });
+
+  it("keeps the line on a tall tablet, where the stage above the keyboard still has room for it", () => {
+    expect(fitAboveKeys(776, 80, STACK, 300, 120, true)).toEqual(fitStage(776, STACK, 259, 120));
+    expect(fitAboveKeys(326, 80, STACK, 300, 120, true).line).toBe(false);
+  });
+
+  it("never makes them larger than without it, nor smaller than their least", () => {
+    expect(fitAboveKeys(900, 56, PHONE, 140, 110, false).W).toBe(140);
+    expect(fitAboveKeys(150, 80, STACK, 120, 120, true).W).toBe(KEYS_MIN_W);
   });
 });
 

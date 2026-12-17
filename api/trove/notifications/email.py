@@ -1,4 +1,4 @@
-"""The layout every email shares (docs/design/emails-build-2026-12-08.md): the wordmark on paper, a white card with
+"""The layout every email shares (docs/design/system.md, "Emails"): the wordmark on paper, a white card with
 a 2px ink line, at most one red button, and the footer line. A template is a function that returns an `Email` built
 from the blocks below; each block writes its own HTML and its own plain text, so the two say the same words.
 
@@ -20,7 +20,7 @@ from typing import Literal
 
 from trove.notifications.images import asset_url, dots_url
 
-# The design tokens (docs/design/system/tokens.css), as values: mail apps don't read CSS variables.
+# The design tokens (web/src/ui/styles.css), as values: mail apps don't read CSS variables.
 PAPER = "#fafaf7"
 WHITE = "#ffffff"
 INK = "#111111"

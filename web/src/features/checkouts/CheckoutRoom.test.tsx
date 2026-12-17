@@ -582,6 +582,26 @@ describe("the author's checkout", () => {
     });
   });
 
+  it("keeps the page out of reach while the report is open, and gives focus back", async () => {
+    setUp(
+      { lending: [lending({ status: "accepted", step: "shared_times", turn: "theirs" })] },
+      thread([message({ from_me: false, sender_name: "Theo Lindqvist" })]),
+      meeting(),
+    );
+    open("c2");
+    const more = await screen.findByRole("button", { name: "More" });
+    const page = [...document.body.children].find((element) => element.contains(more)) as HTMLElement;
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Report a problem" }));
+    const dialog = screen.getByRole("dialog", { name: "Report a problem" });
+    expect(page.inert).toBe(true);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(page.inert).toBe(false);
+    expect(document.activeElement).toBe(more);
+  });
+
   it("offers the quiet Unblock where the author blocked a reader", async () => {
     setUp(
       {

@@ -74,7 +74,7 @@ None of the inks is the UI red. They are art data and belong with the art, not i
 
 ## Unchanged from set 1
 
-Everything else is set 1's spec (`docs/design/art/watercolor/set-1/README.md` on main):
+Everything else is set 1's spec (`docs/design/archive/art/watercolor/set-1/README.md` on main):
 
 - the book object, the 176 x 257 shelf size and the narrow hinge;
 - the padding, and the title in Barlow Condensed 800 caps at 29px;

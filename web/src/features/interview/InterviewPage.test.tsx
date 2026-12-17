@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { api, session } from "../../api/client";
 import { BOOK_ARTS } from "../../ui/art/bookArt";
-import type { MemberContext } from "../account/MemberContextFields";
+import type { CwruDetails } from "../account/MemberContextFields";
 import { AuthProvider } from "../auth/AuthProvider";
 import { joinReturn, setJoinReturn } from "../auth/joinReturn";
 import { clearAllDrafts, draftKeyFor } from "./AnswerPanel";
@@ -19,12 +19,12 @@ import {
 
 function renderWith(
   client: InterviewClient,
-  saveMemberContext: (context: MemberContext) => Promise<void> = async () => undefined,
+  saveMemberDetails: (details: CwruDetails) => Promise<void> = async () => undefined,
 ) {
   return render(
     <AuthProvider>
       <MemoryRouter>
-        <InterviewPage client={client} saveMemberContext={saveMemberContext} />
+        <InterviewPage client={client} saveMemberDetails={saveMemberDetails} />
       </MemoryRouter>
     </AuthProvider>,
   );
@@ -38,11 +38,6 @@ function stillMotion() {
 /** The welcome (InterviewWelcome): one line, and the setup card with Start live at once. */
 async function skipIntro() {
   await screen.findByText("What you tell me becomes the chapters of your book.");
-}
-
-async function chooseStudent() {
-  await skipIntro();
-  fireEvent.click(await screen.findByLabelText("Current student"));
 }
 
 function fake() {
@@ -134,7 +129,7 @@ describe("InterviewPage", () => {
       } as never);
     }
     async function chooseAndStart() {
-      await chooseStudent();
+      await skipIntro();
       fireEvent.click(screen.getByRole("button", { name: "Start the interview" }));
     }
     function stubMotion(reduce: boolean) {
@@ -197,54 +192,43 @@ describe("InterviewPage", () => {
   });
 
   describe("start", () => {
-    it("welcomes with the Librarian's one line, then asks the member's place at CWRU before Start", async () => {
-      const saveContext = vi.fn(async () => undefined);
-      renderWith(fake(), saveContext);
+    it("welcomes with the Librarian's one line, and Start is live at once with nothing filled in", async () => {
+      const saveDetails = vi.fn(async () => undefined);
+      renderWith(fake(), saveDetails);
       expect(
         await screen.findByRole("heading", { name: "What you tell me becomes the chapters of your book." }),
       ).toBeTruthy();
       expect(screen.getByText("The Librarian")).toBeTruthy();
-      // Start is there at once and always live (Josef, 2026-12-08): with no place chosen it points at the chips.
-      const start = screen.getByRole("button", { name: "Start the interview" });
-      expect((start as HTMLButtonElement).disabled).toBe(false);
-      fireEvent.click(start);
-      await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Current student")));
-      expect(screen.getByRole("alert").textContent).toBe("Choose your place at CWRU.");
-      expect(saveContext).not.toHaveBeenCalled();
-      // Josef dropped both helper lines.
-      expect(screen.queryByText(/Choose both when both apply/)).toBeNull();
-      expect(screen.queryByText(/not shown on your book/)).toBeNull();
+      // The CWRU question is asked on Join now, and the founder box is gone; someone who joined before and never
+      // answered isn't asked here.
+      expect(screen.queryByLabelText("Current student")).toBeNull();
+      expect(screen.queryByLabelText("Alumni")).toBeNull();
+      expect(screen.queryByLabelText("I am a founder")).toBeNull();
+      expect(screen.queryByText("At CWRU")).toBeNull();
       // The résumé is one optional line in the book, sent with Start.
       expect(screen.getByText("A résumé, if you like")).toBeTruthy();
       expect(screen.getByText("Drop a PDF here")).toBeTruthy();
-      fireEvent.click(screen.getByLabelText("Current student"));
-      expect(screen.queryByRole("alert")).toBeNull();
-      fireEvent.click(screen.getByLabelText("Alumni"));
-      fireEvent.click(screen.getByLabelText("I am a founder"));
-      fireEvent.click(start);
+      fireEvent.click(screen.getByRole("button", { name: "Start the interview" }));
       expect(await screen.findByText(/spent years getting good at/)).toBeTruthy();
-      expect(saveContext).toHaveBeenCalledWith(
-        { affiliations: ["current_student", "alumni"], founder: true },
-        { city: "", program: "", classYear: "" },
-      );
+      expect(saveDetails).toHaveBeenCalledWith({ city: "", program: "", classYear: "" });
     });
 
-    it("asks City, Program and Class year under the places, optional, and starts with what was typed", async () => {
-      const saveContext = vi.fn(async () => undefined);
-      renderWith(fake(), saveContext);
+    it("asks City and state, Program and Class year, optional, and starts with what was typed", async () => {
+      const saveDetails = vi.fn(async () => undefined);
+      renderWith(fake(), saveDetails);
       await skipIntro();
-      fireEvent.click(screen.getByLabelText("Alumni"));
-      fireEvent.change(screen.getByLabelText("City"), { target: { value: "Cleveland, OH" } });
+      fireEvent.change(screen.getByLabelText("City and state"), { target: { value: "Cleveland, OH" } });
       fireEvent.change(screen.getByLabelText("Program"), { target: { value: "MBA" } });
       // Only digits, four at most.
       fireEvent.change(screen.getByLabelText("Class year"), { target: { value: "2019a9" } });
       expect((screen.getByLabelText("Class year") as HTMLInputElement).value).toBe("2019");
       fireEvent.click(screen.getByRole("button", { name: /start the interview/i }));
       await waitFor(() =>
-        expect(saveContext).toHaveBeenCalledWith(
-          { affiliations: ["alumni"], founder: false },
-          { city: "Cleveland, OH", program: "MBA", classYear: "2019" },
-        ),
+        expect(saveDetails).toHaveBeenCalledWith({
+          city: "Cleveland, OH",
+          program: "MBA",
+          classYear: "2019",
+        }),
       );
     });
 
@@ -267,7 +251,7 @@ describe("InterviewPage", () => {
         .mockRejectedValueOnce(new InterviewError("That PDF couldn’t be read."))
         .mockResolvedValue(asking);
       renderWith(client);
-      await chooseStudent();
+      await skipIntro();
       const cv = new File(["x"], "cv.pdf", { type: "application/pdf" });
       fireEvent.change(screen.getByLabelText("Choose a PDF"), { target: { files: [cv] } });
       fireEvent.click(screen.getByRole("button", { name: "Start the interview" }));
@@ -283,7 +267,7 @@ describe("InterviewPage", () => {
       );
       const askAgain = vi.spyOn(client, "askAgain").mockResolvedValue(asking);
       renderWith(client);
-      await chooseStudent();
+      await skipIntro();
       fireEvent.click(await screen.findByRole("button", { name: "Start the interview" }));
       const retry = await screen.findByRole("button", { name: "Try again" });
       expect(screen.queryByRole("button", { name: "Start the interview" })).toBeNull();
@@ -300,7 +284,7 @@ describe("InterviewPage", () => {
       );
       vi.spyOn(client, "current").mockResolvedValueOnce(null).mockResolvedValue(asking);
       renderWith(client);
-      await chooseStudent();
+      await skipIntro();
       fireEvent.click(await screen.findByRole("button", { name: "Start the interview" }));
       expect(await screen.findByText(asking.question)).toBeTruthy();
       expect(document.body.textContent).not.toMatch(/already started/);

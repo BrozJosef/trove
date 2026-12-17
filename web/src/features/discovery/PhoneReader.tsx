@@ -19,7 +19,6 @@ import { type ReaderProps, useStartChapter } from "./BookReader";
 import { cropLike } from "./coverCrop";
 import "./PhoneReader.css";
 import { CoverTitle } from "../../ui/CoverTitle";
-import { JoinSheet } from "../auth/JoinSheet";
 import { AskButton } from "./AskButton";
 import { BookmarkButton } from "./BookmarkButton";
 import { FAN_FADE_MS, fanBook, fanPlace, putBack, takeOut } from "./search/fan";
@@ -158,8 +157,6 @@ export function PhoneReader({ bookId, card, origin, onDismiss: dismiss, onNaviga
   // The cover in flight, from its place on the shelf to the page or back. Only with somewhere to come from.
   const [flight, setFlight] = useState<{ from: Rect; to: Rect; lift: number } | null>(null);
   const [index, setIndex] = useState(0);
-  // A visitor asked to check out: Join opens over the book, which stays under the scrim.
-  const [joining, setJoining] = useState(false);
   const indexRef = useRef(0);
   indexRef.current = index;
 
@@ -596,12 +593,7 @@ export function PhoneReader({ bookId, card, origin, onDismiss: dismiss, onNaviga
       <BookmarkButton book={book} initially={book.bookmarked} worded />
     ) : (
       <span className="ask-pair">
-        <AskButton
-          bookId={book.id}
-          canCheckOut={book.can_check_out}
-          onNavigate={onNavigate}
-          onJoin={() => setJoining(true)}
-        />
+        <AskButton bookId={book.id} canCheckOut={book.can_check_out} onNavigate={onNavigate} />
         <BookmarkButton book={book} initially={book.bookmarked} />
       </span>
     );
@@ -771,7 +763,6 @@ export function PhoneReader({ bookId, card, origin, onDismiss: dismiss, onNaviga
         </div>
         {ask && <div className="pr-ask">{ask}</div>}
       </div>
-      {joining && book && <JoinSheet book={book} onClose={() => setJoining(false)} />}
       {lettering}
     </dialog>,
     document.body,

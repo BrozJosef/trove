@@ -1,4 +1,4 @@
-"""The "Who are you?" answers sent with sign-up (software-factory issue 16)."""
+"""The answers Join sends with sign-up: At CWRU (Student, Alum or both) and the optional details."""
 
 import pytest
 
@@ -6,7 +6,7 @@ from trove.core.config import get_settings
 
 SAM = {"first_name": "Sam", "last_name": "Lee", "email": "sam@case.edu", "password": "a long test passphrase"}
 OWNER = {**SAM, "password": "the owners own passphrase"}
-WHO = {"role": "student", "affiliation": "alumni", "program": "Nursing, BSN", "class_year": 2019}
+WHO = {"affiliations": ["alumni"], "program": "Nursing, BSN", "class_year": 2019}
 ASKED = ("role", "affiliations", "program", "class_year", "city")
 
 
@@ -19,11 +19,16 @@ async def test_sign_up_stores_the_answers_and_leaves_out_blank_ones(client, data
     response = await client.post("/auth/signup", json={**SAM, "who": {**WHO, "city": "  "}})
     assert response.status_code == 201
     assert await stored(database) == {
-        "role": "student",
         "affiliations": ["alumni"],
         "program": "Nursing, BSN",
         "class_year": 2019,
     }
+
+
+async def test_sign_up_takes_both_a_student_and_an_alum(client, database):
+    both = ["current_student", "alumni"]
+    assert (await client.post("/auth/signup", json={**SAM, "who": {"affiliations": both}})).status_code == 201
+    assert await stored(database) == {"affiliations": both}
 
 
 async def test_an_old_client_can_still_sign_up_without_the_answers(client, database):
@@ -33,8 +38,16 @@ async def test_an_old_client_can_still_sign_up_without_the_answers(client, datab
 
 @pytest.mark.parametrize(
     "who",
-    [{**WHO, "affiliation": "not_cwru"}, {"role": "student"}, {"affiliation": "alumni"}],
-    ids=["not-cwru", "no-affiliation", "no-role"],
+    [
+        {"affiliations": ["not_cwru"]},
+        {"affiliations": ["alumni", "not_cwru"]},
+        {"affiliations": []},
+        {"affiliations": ["alumni", "alumni"]},
+        {"affiliations": ["alumni", "current_student", "alumni"]},
+        {"program": "Nursing, BSN"},
+        {"affiliation": "alumni"},
+    ],
+    ids=["not-cwru", "not-cwru-too", "none", "twice", "three", "no-affiliation", "the-old-single-value"],
 )
 async def test_refused_answers_make_no_account(client, database, who):
     refused = await client.post("/auth/signup", json={**SAM, "who": who})
@@ -59,6 +72,8 @@ async def test_the_owner_reclaiming_an_address_drops_a_strangers_answers(client,
 
     first = await client.post("/auth/signup", json={**SAM, "who": {**WHO, "city": "Akron"}})
     assert first.status_code == 201
+    # An answer stored before `role` stopped being asked goes too.
+    await database.users.update_one({"email": SAM["email"]}, {"$set": {"role": "student"}})
     await client.post("/auth/signup", json=OWNER)
     email = {"email": SAM["email"]}
     if by == "sign-up code":

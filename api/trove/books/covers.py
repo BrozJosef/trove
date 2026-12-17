@@ -1,4 +1,4 @@
-"""Book covers drawn as pictures, for email (docs/design/emails-build-2026-12-08.md): mail apps show neither webp
+"""Book covers drawn as pictures, for email (docs/design/system.md, "Emails"): mail apps show neither webp
 everywhere nor the web's lettering, so a book's cover is drawn here as a PNG, the same lettered cover as the web's
 shelf book (web/src/ui/styles.css, "The lettered book"), from the same art (web/src/ui/art/watercolor) and fonts
 (web/src/ui/fonts). The welcome email's shelf (M3) is drawn from the same covers.

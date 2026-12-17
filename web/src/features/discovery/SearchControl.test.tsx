@@ -407,7 +407,7 @@ describe("a member's search on a phone", () => {
     expect(screen.getByRole("dialog", { name: "Open book: Night Shifts" })).toBeTruthy();
   }, 10000);
 
-  it("lifts the wheel over the keyboard, never under the header, and leaves the row of a book up where it is", async () => {
+  it("lifts the wheel with the keyboard, leaving room for the spectacles under the header, and leaves the row of a book up where it is", async () => {
     vi.stubGlobal(
       "matchMedia",
       (query: string) =>
@@ -427,19 +427,19 @@ describe("a member's search on a phone", () => {
       );
       return moved ? -Number(moved[1]) : 0;
     };
-    const tall = 196 * BOOK_RATIO;
     renderSearch(false);
     fireEvent.focus(screen.getByRole("searchbox", { name: "Search books and people" }));
     await screen.findByRole("button", { name: "Night Shifts, by Maya Chen" });
-    // The front book's foot 12px above a 300px keyboard.
-    expect(lift()).toBeCloseTo(300 + 12 + 0.08 * tall);
+    // Up by the 300px keyboard exactly: its top edge hides as much of the books as the page's bottom edge did.
+    expect(lift()).toBeCloseTo(300);
     const field = screen.getByRole("searchbox", { name: "Ask anything" });
     fireEvent.change(field, { target: { value: "working nights" } });
     expect(await screen.findByText("She worked nights for six years.", {}, { timeout: 6000 })).toBeTruthy();
     expect(lift()).toBe(0);
-    // A keyboard taller than the wheel has room for: the front book's top stops 8px under the header.
+    // A keyboard taller than the wheel has room for: the books get smaller, but the front one still stops 48px
+    // under the header, so the spectacles fit.
     keyboard.height = 120;
     fireEvent.change(field, { target: { value: "working nights at" } });
-    await waitFor(() => expect(lift()).toBeCloseTo(712 - 0.92 * tall - 8));
+    await waitFor(() => expect(lift()).toBeCloseTo(712 - 0.92 * 72 * BOOK_RATIO - 48));
   }, 10000);
 });

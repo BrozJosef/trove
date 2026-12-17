@@ -264,6 +264,7 @@
 }
 .auth-names {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s-4);
 }
 /* The fields here are a little larger than elsewhere: label 500 15px, text 17px; the box is 48px on a phone and 52px
@@ -416,9 +417,6 @@
 }
 
 @media (min-width: 480px) {
-  .auth-names {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .auth-go > .button-primary {
     flex: none;
     min-width: 220px;
@@ -622,8 +620,9 @@
   .auth-form-col {
     padding: 26px 20px var(--s-7);
   }
+  /* First and last name share a line, so Create account stays on the first screen (board JoinCwru). */
   .auth .auth-names {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
   .auth-foot {
     text-align: center;
@@ -807,134 +806,6 @@
   }
 }
 
-/* ---------- Asking for a book: the small cover beside its title (the join sheet) ---------- */
-.ask-row {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-3) var(--s-4);
-}
-.ask-row .ask-row-cover {
-  flex: none;
-  width: 42px;
-  height: 61px;
-}
-.ask-row .ask-row-cover::before,
-.ask-row .ask-row-cover .book-cover::before {
-  display: none;
-}
-.ask-row .ask-row-cover .book-cover {
-  padding: 0;
-  border-width: var(--line);
-}
-.ask-row-words {
-  display: grid;
-  gap: var(--s-1);
-  min-width: 0;
-  margin: 0;
-}
-.ask-row-caption {
-  justify-self: start;
-  padding: 3px 7px;
-  border-radius: 3px;
-  background: var(--ink);
-  color: var(--paper);
-  font: 600 11px / 1.2 var(--font-display);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.ask-row-title {
-  font: 600 19px / 1.2 var(--font-serif);
-  letter-spacing: -0.01em;
-}
-
-/* Join as a sheet over the open book (a phone): the reader stays under the scrim; the sheet rises from the foot. */
-.join-sheet {
-  position: fixed;
-  z-index: 10;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-}
-.join-sheet-shade {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  animation: join-sheet-fade 180ms ease-out both;
-}
-.join-sheet-panel {
-  position: relative;
-  max-height: calc(100dvh - var(--s-7));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--s-2) var(--s-4) calc(var(--s-5) + env(safe-area-inset-bottom));
-  border-top: var(--line) solid var(--ink);
-  border-radius: var(--r) var(--r) 0 0;
-  background: var(--paper);
-  color: var(--ink);
-  animation: join-sheet-rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-/* When iOS lifts the page for the keyboard or its password sheet, what lies below the screen's foot comes into view
-   (QC 2026-12-06, iOS 26 at 402): the sheet's paper carries on down there, so the shelf never shows under it. */
-.join-sheet::after {
-  content: "";
-  position: absolute;
-  /* One pixel up, under the panel's foot, so no hairline of the page shows between them on iOS. */
-  top: calc(100% - 1px);
-  right: 0;
-  left: 0;
-  height: calc(100lvh + env(safe-area-inset-bottom));
-  background: var(--paper);
-}
-.phone-reader:has(.join-sheet) {
-  overflow: visible;
-}
-.join-sheet-grip {
-  display: block;
-  width: 40px;
-  height: 4px;
-  margin: 0 auto var(--s-2);
-  border-radius: 2px;
-  background: var(--ink);
-}
-.join-sheet-panel .ask-row {
-  padding: var(--s-2) 0 var(--s-3);
-  border-bottom: var(--line) solid var(--ink);
-}
-.join-sheet-title {
-  margin: var(--s-4) 0 0;
-  font: 600 26px / 1.1 var(--font-serif);
-  letter-spacing: -0.01em;
-}
-.join-sheet-title:focus {
-  outline: none;
-}
-.join-sheet .auth-names {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.join-sheet-form {
-  margin-top: var(--s-4);
-}
-@keyframes join-sheet-fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes join-sheet-rise {
-  from {
-    transform: translateY(100%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .join-sheet-shade,
-  .join-sheet-panel {
-    animation: none;
-  }
-}
-
 /* The small grey lines that can sit on the floor's dots get a half-white highlight hugging the words, no box
    (Josef, 2026-12-13; half opacity 2026-12-14): the password hint, the line under Create account, and the code
    pages' lines above and below the form. */
@@ -949,4 +820,67 @@
   background: color-mix(in srgb, var(--white) 50%, transparent);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+
+/* ---------- "At CWRU": the first question on Join (board JoinCwru, Josef 2026-12-16) ---------- */
+.auth-cwru {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.auth-cwru legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font: 500 15px / 1.2 var(--font-sans);
+}
+.auth-cwru-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.auth-cwru .choice {
+  gap: 10px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 10px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r);
+  background: var(--white);
+  cursor: pointer;
+  font: 500 16px / 1 var(--font-sans);
+  white-space: nowrap;
+}
+.auth-cwru .choice input {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.auth-cwru .choice input[type="checkbox"]:checked {
+  background-size: 14px;
+}
+.auth-cwru .choice:has(input:focus-visible) {
+  outline: var(--line-heavy) solid var(--ink);
+  outline-offset: 3px;
+}
+.auth-cwru .choice input:focus-visible {
+  outline: none;
+}
+/* The line that takes the form's place for someone who is neither; the region stays so it is announced. */
+.auth-neither:empty {
+  position: absolute;
+}
+.auth-neither p {
+  margin: 0;
+  font: 400 17px / 1.45 var(--font-sans);
+}
+@media (min-width: 960px) {
+  .auth-cwru .choice {
+    height: 48px;
+    min-height: 48px;
+    padding: 0 12px;
+  }
 }

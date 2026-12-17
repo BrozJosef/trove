@@ -1,14 +1,28 @@
 # Trove
 
-Trove is a professional networking web app for CWRU students and alumni. Members meet the people
-who have lived what they're going through: **"Your next chapter, from someone who lived it."** An AI
-interview finds what each member knows that others don't, and turns it into a book (a title and chapters). Other members browse books and
-check one out, which means a short video call with its author. The full product plan is
-[docs/trove.md](docs/trove.md). Read the relevant section before building anything.
+> **Your next chapter, from someone who lived it.**
 
-**Before changing code, read [CONTRIBUTING.md](CONTRIBUTING.md).** It covers how several
-people's agents work in this repo at once without stepping on each other. Its rules are not
-optional.
+Trove is where CWRU students and alumni meet the people whose experience matches their story, or who could help with
+what comes next. An AI interview, led by the Librarian, turns what a member has lived through into a short book: a
+title and a few chapters. Others browse the shelf or ask the Librarian, and check a book out, which means a short
+video call with its author. The site is live at https://trovelibrary.com.
+
+## Before you build anything
+
+Nobody is assigned tasks, so each agent is responsible for judging whether its change belongs. **A merge to `main`
+goes live by itself.**
+
+1. **Stop and think first.** Who needs this, where does it fit in what they are already doing, and does it already
+   exist? Walk that part of the running app before writing code.
+2. **Push back.** If the request hurts the idea of the site, adds a step members don't need, or copies something that
+   exists, tell your human plainly and suggest something better. Do this before building, not after.
+3. **Know whether it needs a yes.** Fixes don't. Anything a member would notice as new needs a short proposal and
+   another person's yes. Design rules and what Trove is need more.
+4. **For anything visible, read [docs/design/system.md](docs/design/system.md) and look at the real screens** before
+   drawing or generating a concept. Never copy a style from an old board or an `archive` folder.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the details and is not optional. [docs/trove.md](docs/trove.md) says what is
+decided about the product; read the section you're touching. [docs/plan.md](docs/plan.md) says what would help most.
 
 ## Stack
 
@@ -25,12 +39,12 @@ Run from the repository root unless noted.
 | Run the app | `python3 scripts/dev.py` (web on :5173, API docs on :8000/docs) |
 | Second copy on free AI | `MONGODB_DATABASE=trove_dev_qc python3 scripts/dev.py --api-port 8100 --web-port 5273 --scripted-ai` |
 | See what real AI calls cost | `python3 scripts/ai_spend.py` |
-| **All checks (run before every commit)** | `python3 scripts/check.py` (`--fix` formats first) |
+| **All checks (run before every push)** | `python3 scripts/check.py` (`--fix` formats first) |
 | Fast tests (about 2 min instead of 15+) | set up a local test MongoDB once: CONTRIBUTING.md, "Tests" |
 | API tests only | `cd api && uv run pytest -q` (one file: `uv run pytest tests/test_auth.py`) |
 | Web tests only | `npm --prefix web test` |
 | Regenerate the typed API client | `python3 scripts/generate_api_client.py` (after any route or model change) |
-| Run a feature's prompt evals | `cd api && uv run python -m evals.run <feature>` (costs money) |
+| Run a prompt's evals | `cd api && uv run python -m evals.<suite>`, such as `evals.search`, `evals.interview` or `evals.librarian` (a folder in `api/evals/`; for a single file, `evals.run <name>`; costs money) |
 
 ## Layout
 
@@ -44,12 +58,14 @@ web/src/features/<feature>/   pages and components for one feature
 web/src/ui/              shared components and design tokens (styles.css)
 web/src/api/             client.ts, errors.ts, and schema.ts (generated, never edit by hand)
 web/src/app/App.tsx      the route table
-docs/                    trove.md (product), plan.md (work plan), architecture.md
-docs/design/            system.md (the design system rulebook), system/tokens.css, decisions.md, the design canvas
+docs/                    trove.md (product), plan.md (what's next), architecture.md, deploy.md (the live site)
+docs/design/             system.md (the design guide: start here for any UI), decisions.md (the log)
+docs/archive/            history; never build from it
 ```
 
-Features: `auth`, `notifications`, `books`, `interview`, `discovery`, `checkouts`, `messaging`, `meetings`.
-Each backend feature's `__init__.py` says what it covers and which collections it owns.
+Features: `auth`, `notifications`, `books`, `interview`, `discovery`, `checkouts`, `messaging`, `meetings`
+(and `talks`, backend only).
+Each backend feature's `__init__.py` says what it covers and which collections it owns. Features own data, not people.
 
 ## Conventions
 
@@ -82,11 +98,10 @@ Each backend feature's `__init__.py` says what it covers and which collections i
 - **No performance features:** no follower counts, likes, view counts, public request counts,
   "fully booked" badges, or feeds.
 - **No cold messages:** messages exist only inside a checkout.
-- **Follow the design system.** Red is the primary action and nothing else; one focal point per screen; dot
-  tone for shade, never blur. New patterns are welcome when no recipe fits, and get recorded in
-  `docs/design/system.md` (Additions).
-- **Don't decide product questions in code.** If the plan doesn't say, stop and ask the human
-  (see CONTRIBUTING.md, "Product questions").
+- **Follow the design guide.** Red is the primary action and nothing else; one focal point per screen. New
+  patterns are welcome when nothing existing fits, once approved (CONTRIBUTING.md, "Designing a screen").
+- **Don't decide product questions in code.** If `docs/trove.md` doesn't say, ask the human, with options and
+  your recommendation.
 
 ## Secrets
 

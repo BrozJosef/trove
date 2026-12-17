@@ -2352,7 +2352,7 @@ async def delete_interview_of(database: AsyncDatabase, user_id: str) -> None:
     await database.sparks.delete_many({"used_at": None, "$or": pointing_here})
 
 
-# The Librarian's red pencil (L1, docs/librarian-plan.md). Marks are kept on the interview: a working set on
+# The Librarian's red pencil (L1, docs/archive/librarian-plan.md). Marks are kept on the interview: a working set on
 # the waiting question, and the final marks on each turn. There is no notebook (Josef, 2026-12-07).
 
 

@@ -932,7 +932,7 @@
   outline: none;
 }
 
-/* Report a problem, on a dot scrim */
+/* Report a problem, over .scrim */
 .rp-scrim {
   position: fixed;
   z-index: 50;
@@ -940,9 +940,6 @@
   display: grid;
   place-items: center;
   padding: var(--s-5);
-  background:
-    radial-gradient(circle, var(--ink) 1.1px, transparent 1.5px) 0 0 / 5px 5px,
-    color-mix(in srgb, var(--paper) 70%, transparent);
 }
 .rp {
   display: grid;

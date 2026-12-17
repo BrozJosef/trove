@@ -47,7 +47,7 @@ export interface ProposedChange {
   now: { title: string; text: string } | null;
 }
 
-// ---------- The Librarian (docs/librarian-plan.md) ----------
+// ---------- The Librarian (docs/archive/librarian-plan.md) ----------
 
 /** What the Librarian draws on the answer. A strike's note is the better word; a question's note is the question,
  *  over a dotted underline; a circle is a loop around a short phrase (LibMarks, Josef 2026-12-08). */

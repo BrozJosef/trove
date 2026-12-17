@@ -1,67 +1,96 @@
 # Contributing to Trove
 
-This file is written for **AI coding agents** (Claude Code, Codex, Cursor and others) working on
-behalf of the people on this team. People should read it too. Several people's agents work in
-this repository at the same time, so most of these rules exist to keep their work from
-colliding. They hold whether you work with one assistant or run several agents at once; the extra
-rules for the second case are in [Running several agents at once](#running-several-agents-at-once).
+For **AI coding agents** working for the people on this team, and for the people. Read [CLAUDE.md](CLAUDE.md)
+first for the stack, commands and conventions.
 
-Read [CLAUDE.md](CLAUDE.md) first for the stack, commands and code conventions.
+Since the December demo nobody is assigned anything: anyone may pick up anything. That only works if each
+change is thought through before it is built, fits what is already there, and doesn't surprise the others.
+**Every merge to `main` goes live on trovelibrary.com by itself, usually within half an hour.**
 
-## The rules (read these even if you read nothing else)
+## The rules
 
-1. **One plan item per branch, one branch per pull request.** The work is split into items in
-   [docs/plan.md](docs/plan.md). Never mix two items in one PR. The one exception: docs-only changes that build
-   nothing may share a PR ([When to push, open and merge](#when-to-push-open-and-merge)).
-2. **Stay inside your item's files.** Each item lists the feature folders it owns. Don't edit
-   files outside them except under "Shared files" below.
-3. **Never push to `main`.** Every change reaches `main` through a PR with passing CI. A PR that
-   touches another owner's folder, a shared file or a Decided product rule also needs an approval: from
-   that folder's owner, any teammate for a shared file, or the decision's owner
-   ([Review and merging](#review-and-merging)).
-4. **Run `python3 scripts/check.py` before every commit.** Don't commit if it fails.
-5. **Don't make product decisions.** If [docs/trove.md](docs/trove.md) or the plan item doesn't
-   answer a question, stop and ask your human. Don't guess and build it. This is the most
-   common way agent work goes wrong on this team.
-6. **Never refactor, rename or reformat code you weren't asked to change**, especially another
-   person's feature. Note it in your PR description instead.
-7. **Small PRs.** Aim for under about 400 changed lines, not counting generated files. Split anything bigger,
-   along the lines in [When to push, open and merge](#when-to-push-open-and-merge).
-8. **Leave the repo runnable.** After your PR merges, `python3 scripts/dev.py` must still start and
-   every page that worked before must still work.
-9. **Ship finished work, not every commit.** Open a PR when a slice is done and checked, and fold
-   its follow-ups into it before merging. Every new PR and merge notifies reviewers, and every merge
-   is a release ([When to push, open and merge](#when-to-push-open-and-merge)).
-10. **An agent merges only when its human says so**, for that PR or as a standing instruction. Merging
-    releases to the live site.
+1. **Think before you build, and say what you think.** See [Before you build](#before-you-build).
+2. **Anything a member would notice as new or different needs a short proposal and another person's yes first.**
+   Fixes don't. See [What needs a yes](#what-needs-a-yes).
+3. **Look at the real screens before designing one.** See [Designing a screen](#designing-a-screen).
+4. **One idea per branch and pull request.** Aim for under 400 changed lines, not counting generated files.
+5. **Never push to `main`.** Every change goes through a pull request with passing checks. GitHub does not
+   currently block a direct push, so this rule is all that stops one from going live.
+6. **Run `python3 scripts/check.py` before every push.** Don't push if it fails. Set up the local test database first
+   ([Tests](#tests)): it takes a few minutes with one, and over an hour without.
+7. **Don't refactor, rename or reformat code your change doesn't need.** Note it in the pull request instead.
+8. **An agent merges only when its human says so,** for that pull request or as a standing instruction. "Get it live" counts.
+9. **Leave the docs true.** If your change makes a sentence in the docs wrong, fix it in the same pull request.
 
-## Starting a piece of work
+## Before you build
 
-1. **Find your item** in `docs/plan.md`. Check that it's assigned to your human and that its
-   dependencies are marked done. If they aren't, stop and tell your human.
-2. **Update from `main`:**
-   ```bash
-   git checkout main && git pull
-   ```
-3. **Create a branch** named `<person>/<item-id>-<short-slug>`, for example
-   `josef/b2-request-a-book`.
-4. **Read before writing:**
-   - the item in `docs/plan.md`
-   - the matching section of `docs/trove.md`
-   - the `__init__.py` docstring of each feature you'll touch
-   - an existing feature that does something similar (`auth` is the reference implementation)
-5. **Install and verify the baseline:**
-   ```bash
-   uv sync --directory api && npm --prefix web install && python3 scripts/check.py
-   ```
-   If the baseline fails, stop and tell your human. Don't fix unrelated breakage inside your item.
-6. **List your assumptions before writing code.** Go through the item and write down every
-   product choice it leaves open: the item's "Decide first" questions, plus anything else you
-   would otherwise have to guess (wording, limits, edge cases, what happens on failure).
-   - Give your human each question with your recommendation, and wait for their answers.
-   - Record the answers in `docs/trove.md` as part of your PR.
+The easiest mistake here is building something well that shouldn't exist, or that sits beside what the site
+already has instead of fitting into it. So before writing code, the agent does this and tells its human the result:
 
-   Only then start building.
+1. **See what is there.** Run the app and walk the part you want to change, as a new member would, at desktop and
+   phone width. Search the code: the thing may already exist in another place or form.
+2. **See who else is on it.** Check the [open issues and pull requests](https://github.com/r6vie/senior_capstone/pulls),
+   then open or assign yourself an issue, so two people don't build the same thing.
+3. **Check it against what Trove is for** ([docs/trove.md](docs/trove.md) §1, §2, and §10, the ideas already dropped).
+4. **Answer these honestly:**
+   - Which member has this problem, at what moment, and how do we know?
+   - Where does it belong in what they are already doing? Could an existing screen do it?
+   - What does it cost them: another step, another question, another thing on the screen?
+   - What could we remove or leave alone instead?
+   - Does it hurt the idea? Trove is for meeting people. It isn't a profile to polish or a place to perform.
+5. **Give your own opinion.** If you think the request hurts the site, say so plainly, say why, and offer what you
+   would do instead, before building. Agreeing and building it anyway is not helpful. If your human has heard you
+   and still wants it, build it well and put the disagreement in the pull request in one line.
+
+A fix only needs the bug seen first, in the place it happens, and a look at the open pull requests. A typo needs neither.
+
+## What needs a yes
+
+Agreed by Josef, 2026-12-16.
+
+| Change | Before building | Before merging |
+|---|---|---|
+| **Fix:** a bug, a typo, speed, tests, docs that had become untrue; nothing a member would call new | nothing | passing checks |
+| **Visible change:** a new or redesigned screen, step, question, email or feature, or a removed one | a proposal, and a yes from a teammate who isn't its author | passing checks, and a teammate has looked at the screenshots |
+| **Design language:** the fixed rules, tokens or shared components in `docs/design/` and `web/src/ui/` | Josef's yes | his yes on the result |
+| **AI prompts** | the yes for a visible change | its evals, with the difference described |
+| **What Trove is:** who can join, what is private, anything marked Decided in `docs/trove.md` | the whole team's yes | recorded in `docs/trove.md` with the date |
+
+- **A proposal is short:** open an issue from the "Proposal" template. For a screen, include a picture of it next to
+  the screen it connects to.
+- **A yes comes from a person.** An agent can't approve, and can't count its own human's request as the second yes.
+  Link or quote the yes in the pull request, with the date.
+- **These are agreements, not locks.** GitHub won't stop a merge without a yes. It goes live, so don't.
+- **If you can't tell which row applies, use the stricter one.** If `docs/trove.md` doesn't answer a product
+  question, ask your human, with two or three options and your recommendation. Don't guess and build it.
+- **Who to ask.** Nobody owns a feature any more, but these people know them best: Josef the book, interview,
+  search and design; Alvisa the shelf and recommendations; Ellie checkouts and messages; Daniel accounts and meetings.
+
+## Designing a screen
+
+1. **Start from what is there.** Read [docs/design/system.md](docs/design/system.md), and open the running screens
+   nearest to yours. Copy their structure and parts first; invent only what they can't do.
+2. **Don't take a style from an old board, an old handoff or anything in an `archive` folder.** The running app and
+   the guide are current. Where those two disagree, ask.
+3. **Draw it in place.** Show the screen before it and the screen after it. A step that makes sense alone can still
+   be in the wrong place.
+4. **You are free to design new things.** Follow the fixed rules, start from the existing parts, and say in the
+   pull request what is new. Add a new pattern to the guide only once it is approved and live.
+5. **Look at your own result** beside the nearest existing screen, at desktop and phone width, before showing it.
+   If it looks like it came from another site, it isn't finished.
+6. **Design assets** live under `docs/design/`, which isn't shipped. The app copies what it uses into `web/src/`.
+   Compress images to webp and keep clips under 1 MB.
+
+## Starting a branch
+
+```bash
+git checkout main && git pull
+git checkout -b <person>/<short-slug>
+uv sync --directory api && npm --prefix web install && python3 scripts/check.py
+```
+
+If the checks fail before you've changed anything, stop and tell your human. Read the `__init__.py` docstring of
+each feature you'll touch, and an existing feature that does something similar (`auth` is the reference).
 
 ## Where code goes
 
@@ -89,43 +118,26 @@ Then:
 - Call the API only through `api` in `web/src/api/client.ts`, with types from `schema.ts`.
 - Reusable building blocks (buttons, fields, layout) go in `web/src/ui/`. Check there before
   creating a new one.
-- **Look and feel: follow [docs/design/system.md](docs/design/system.md).** Use the tokens and the component
-  recipes; no raw colors, sizes, fonts or radii. The system has three tiers: *fixed* (palette and the red rule,
-  type, square corners, dot tone, the book object: change only with a human's yes), *defaults* (the recipes and
-  screen pattern: follow, or say why not in the PR) and *free* (screens and parts not designed yet: design them
-  from the tokens, and add any new pattern to the Additions section of `system.md`). Say in the PR description
-  what, if anything, you added or deviated from.
+- **Look and feel:** see [Designing a screen](#designing-a-screen).
 
 ### Adding a prompt
 
 Follow [api/trove/ai/prompts/README.md](api/trove/ai/prompts/README.md). Prompts are product
-decisions in text form. A prompt change needs its evals run, and the output difference
+decisions in text form. A prompt change needs its evals run (`api/evals/`), and the output difference
 described in the PR.
 
-## Feature boundaries and data ownership
+## Feature boundaries
 
-Each feature owns its MongoDB collections, listed in its `__init__.py`. Only that feature's
-`service.py` reads or writes them. To use another feature's data, call that feature's service
-functions. If the function you need doesn't exist:
+Each feature owns its MongoDB collections, listed in its `__init__.py`. Only that feature's `service.py` reads or
+writes them. To use another feature's data, call its service functions
+([the list](docs/architecture.md#functions-features-call-on-each-other)). If the one you need doesn't exist, add it
+in that feature's `service.py` with a test, and say so in the pull request. This is about how the code is
+organised, not who may edit it.
 
-- If the other feature is **yours in this item**, add it.
-- If not, **don't add it yourself.** Write down in your PR what you need, and tell your human so
-  the owner can add it. Work against a small stub in your own code until then.
-
-This is what lets two agents build two features at once without editing the same files.
-
-## Shared files
-
-These files are touched by many items. Change them only when your item needs it, keep the
-change minimal, and **say so in the PR description** so reviewers look closely:
-
-- `api/trove/main.py` (registering routers and indexes: add lines, don't reorder)
-- `api/trove/core/*`
-- `api/tests/conftest.py`, `api/tests/fakes.py`
-- `web/src/app/App.tsx` (add routes, don't restructure)
-- `web/src/ui/*`, including the design tokens in `styles.css`, and `docs/design/system.md` with
-  `docs/design/system/tokens.css` (the design system: changes to Fixed rules need a human's yes)
-- `CLAUDE.md`, `CONTRIBUTING.md`, `scripts/*`, `.github/*`
+**Files everyone touches** (keep the change small and mention it in the pull request): `api/trove/main.py`,
+`api/trove/core/*`, `api/tests/conftest.py`, `api/tests/fakes.py`, `web/src/app/App.tsx`, `web/src/ui/*`,
+`docs/design/system.md`, `CLAUDE.md`, `CONTRIBUTING.md` and `scripts/*`. After a change to `.github/workflows/`
+nothing more goes live until Josef copies it by hand, so ask him before merging one.
 
 ## The API contract
 
@@ -170,113 +182,32 @@ Real Claude calls in development (evals, real-AI interviews on your own copy) ar
 
 ## Commits and pull requests
 
-- **Commit messages:** one imperative line saying what the change does for the product, for
-  example "Let authors set how many copies they lend". Add detail below it only when it helps.
-- **Before opening a PR:**
-  ```bash
-  git fetch origin && git rebase origin/main && python3 scripts/check.py
-  ```
-- **Open the PR** with `gh pr create`, and fill in the template (`.github/pull_request_template.md`)
-  completely. Link the plan item.
-- **Mark the item `done` in `docs/plan.md` in the PR's last commit**, not in a follow-up PR. Setting it to
-  `review` while the PR is open is optional.
+- **Commit messages:** one imperative line saying what the change does for the product, for example "Let authors
+  set how many copies they lend". Add detail below it only when it helps.
+- **Commit as often as you like; open the pull request once,** when the work is finished and checked. Fold
+  follow-ups into it before merging. A fix for something broken on the live site ships at once on its own.
+- **Fill in the whole template.** For anything visible, include screenshots at desktop and phone width.
+- **Before opening it:** `git fetch origin && git rebase origin/main && python3 scripts/check.py`. Push your own
+  branch with `--force-with-lease`.
+- **Merge with "Squash and merge",** so reverting a change is one revert. The only exception is a pull request that
+  brings commits from the live repository back, which says so and must be merged with a merge commit.
+- **Merge only when every check shows passed.** "Pending" and "no checks reported" are not a pass.
 
-### When to push, open and merge
-
-Every push to a PR, every new PR and every merge notifies the team, and every merge to `main` is a release
-([The live site](#the-live-site)). So ship in finished batches:
-
-- **Commit as often as you like; open the PR once.** Open it when the slice is finished and `check.py` passes.
-  A draft PR is for handing work over or asking for early feedback, not for each step.
-- **Fold follow-ups in before merging.** If a fix, a review change or more of the same item is already on its
-  way, add it to the open PR rather than merging and opening another.
-- **Records ride along.** A design decision, a `docs/trove.md` update or a plan status goes in the PR that
-  builds it, never in a PR of its own. Docs-only work that builds nothing is batched into one PR per person
-  per working day.
-- **Split only for review or risk.** Stay under about 400 changed lines (rule 7). Split, or stack PRs, when parts
-  need separate review or carry separate risk. Not just because they were written at different times.
-- **Merge related PRs one after another,** then check the live site once.
-- **Exceptions:** a fix for something broken on the live site, or a change a teammate is blocked on, ships at
-  once on its own.
-
-### Review and merging
-
-| What the PR touches | Who must approve | Then |
-|---|---|---|
-| Your own work: your features' folders, their tests, the regenerated client files, your item's status in `docs/plan.md`, and new decisions for your feature in `docs/trove.md` or `docs/design/decisions.md` | nobody (a review is welcome) | merge on green CI |
-| Another owner's folder (`.github/CODEOWNERS` requests them) | that folder's owner | merge after their approval |
-| A shared file ([Shared files](#shared-files)) | any teammate | merge after their approval |
-| A **Decided** item in `docs/trove.md`, or a Fixed rule in `docs/design/system.md` | the decision's owner: the owner of that feature in `docs/plan.md`. If it spans features or names no feature, it waits for the team sync | merge after their approval |
-
-An approval is a GitHub "Approve" review, or the approver's words quoted in the PR with the date.
-
-- **Always "Squash and merge"**, never "Create a merge commit" or rebase-merge. `main` stays one commit per PR,
-  and reverting a PR is one revert.
-- **Saying "the owner should review this" in the description is not a review.** If the PR needs one, wait for
-  it, or ask your human to get it.
-- **GitHub enforces what it can:** squash-only merging, required CI checks and no force-pushes to `main` are
-  repository settings. If GitHub refuses a merge, fix the cause. Don't look for a way around it.
-
-### Keeping a branch up to date
-
-- Rebase on `main` (`git fetch origin && git rebase origin/main`), rerun `check.py`, and push your own branch
-  with `git push --force-with-lease`. Never force-push `main` or a branch someone else is working on.
-- Conflicts in `api/openapi.json` or `web/src/api/schema.ts`: rerun the generator ([The API contract](#the-api-contract)).
-- If a squash-merged PR's branch was the base of yours, rebase only your own commits onto `main`:
-  `git rebase --onto origin/main <last commit of the merged branch>`.
+**Stopping partway?** Push the branch. If someone else will continue, open a draft pull request saying what's done,
+what's left and which answer you're waiting for. Nothing should exist only on your computer.
 
 ## The live site
 
-The app runs live on Render ([docs/deploy.md](docs/deploy.md)). Render rebuilds from `main`, so
-**merging a PR is releasing it**: it reaches real members in about 10 minutes. (While Render still builds
-`daniel/g1-go-live` instead, a merge goes live only once that branch is moved up to `main`. deploy.md, "Which
-branch does Render watch?", says how to check and who moves it.)
+trovelibrary.com follows this repository's `main` through a copy ([docs/deploy.md](docs/deploy.md)).
 
-- **Merge only on green CI that has actually run.** Wait until every check shows passed: not while one is
-  pending, and "no checks reported" is not a pass.
-- **The live database keeps its data.** There are no migrations. If you change the shape of a stored
-  document, the code must still read the old shape, and the PR says how.
-- **Never point anything local at the live database** (`trove_prod`). Your `.env` uses
-  `trove_dev_<yourname>`; `scripts/dev.py` refuses to start on `trove_prod`.
-- **Don't test by writing on the live site.** Sign-ups there send real email and use the real AI. Reproduce
-  bugs locally. Make test accounts on the live site only when your human asks.
-- **A new setting** (a new value in `.env.example`) also goes into `render.yaml`, and the PR asks the Render
-  owner to set it before merging. Otherwise the live site starts without it.
-- **After a merge,** open `https://trove-q9uy.onrender.com/api/health` (it must say `"database":true`) and
-  the page you changed. If it's broken, say so in the team chat; the Render owner can roll back.
-- **Only the Render owner (Daniel)** can read its logs, change settings or keys, redeploy or roll back.
-
-## Product questions
-
-`docs/trove.md` separates Decided, Leaning and Open. Build only what is **Decided**. When you
-reach a question it doesn't answer:
-
-1. Stop. Don't pick an answer and build it.
-2. Ask your human the question, with two or three concrete options and your recommendation.
-3. **Who decides:**
-   - The owner of the feature decides questions inside that feature (owners are listed in
-     `docs/plan.md`).
-   - If the question affects another person's feature, it waits for the next team sync. Work
-     on something else meanwhile.
-4. Once it's decided, record the decision in `docs/trove.md` (in your PR) so the next agent
-   doesn't ask again.
-5. **Changing something already Decided** (rewriting a "decided" section, reversing a recorded choice) is a
-   product decision too, even when your feature needs it. It needs the decision owner's yes before the PR
-   merges ([Review and merging](#review-and-merging)).
-
-## From design to code
-
-Screens are designed first (the design canvas, `docs/design/`), then built.
-
-1. **Build only approved designs.** An approval is your human or the design owner saying so, recorded in
-   `docs/design/decisions.md` with the date and their words. A board that is merely on the canvas is not
-   approved.
-2. **Name the source in the PR:** the board, and the decision entry it builds.
-3. **When the design changes mid-build,** the newest recorded decision wins. Say in the PR which one you built.
-4. **Anything the board leaves open** (an edge case, an error state, phone layout) is a free-tier choice made
-   from the tokens ([docs/design/system.md](docs/design/system.md)). Note it in the PR; don't block on it.
-5. **Design assets** (art, animation clips, boards) live under `docs/design/`, which is not shipped. The app
-   copies what it uses into `web/src/`. Keep each file small: compress images to webp and clips to under 1 MB.
+- **The live database keeps its data.** There are no migrations. If you change the shape of a stored document, the
+  code must still read the old shape, and the pull request says how.
+- **Never point anything local at the live database** (`trove_prod`). Your `.env` uses `trove_dev_<yourname>`;
+  `scripts/dev.py` refuses to start on `trove_prod`.
+- **Don't test by writing on the live site.** Sign-ups there send real email and use the real AI.
+- **A new setting** in `.env.example` also goes into `render.yaml`, and Josef must set it on Render before the merge.
+- **After a merge,** check that `https://trovelibrary.com/api/health` says `"database":true`, then open the page you
+  changed. If it's broken, revert the pull request and tell the team. Josef runs the live accounts and can roll back.
 
 ## Running several agents at once
 
@@ -285,8 +216,7 @@ them from colliding with each other and with teammates.
 
 - **One integrator.** One agent (or you) pushes, opens PRs and merges. The others commit on their own branches
   and report their commit hashes. The integrator pushes those branches at the end of each working day, so
-  nothing lives only on one machine. That keeps the cadence in
-  [When to push, open and merge](#when-to-push-open-and-merge) in one place.
+  nothing lives only on one machine.
 - **One worktree and one set of files per agent.** Two agents never edit the same files at the same time. When
   two pieces of work must touch the same file, run them one after the other, or stack the second on the first.
 - **Separate local copies.** Each running copy of the app gets its own database and ports, for example
@@ -299,21 +229,11 @@ them from colliding with each other and with teammates.
 - **Decisions go to your human, not between agents.** An agent may pass on a decision your human made, quoted.
   It may not make one or approve one.
 
-## Handing work over
-
-Agents don't remember earlier sessions, and teammates don't see your terminal. When you stop
-partway through, the work must be resumable by anyone:
-
-- Commit and push the branch, even if it isn't finished. A branch with no PR notifies nobody.
-- Open a **draft** PR only when someone else will pick the work up, or you'll be away for a day or more, and
-  only one per branch: later, mark that same PR ready. In its description, write what's done, what's left
-  and any decision you're waiting on.
-- Don't leave work only in your local working tree.
-
 ## Never
 
 - Commit `.env`, API keys, connection strings or personal data.
 - Use `git push --force` on `main` or on someone else's branch (on your own, use `--force-with-lease`).
+- Push straight to `main`, even though GitHub may let you.
 - Merge or rebase onto a teammate's unmerged branch. Wait until it reaches `main`.
 - Disable, skip or weaken a test or check to make it pass. Fix the cause, or ask your human.
 - Add a dependency without saying why in the PR. Prefer what's already installed.

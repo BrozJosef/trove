@@ -68,7 +68,6 @@
   gap: 22px;
   padding: 22px 24px 24px;
 }
-.wl-fields .member-context,
 .wl-resume {
   min-width: 0;
   width: 100%;
@@ -76,7 +75,6 @@
   padding: 0;
   border: 0;
 }
-.wl-fields .member-context legend,
 .wl-resume legend {
   margin: 0 0 10px;
   padding: 0;
@@ -84,30 +82,6 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--ink-2);
-}
-.wl-places {
-  width: 100%;
-}
-/* Start with no place chosen: the chips take a brief heavy ink ring, no words (UI Design, 2026-12-08). */
-.wl-places[data-nudge] .choice {
-  animation: wl-nudge 900ms ease-out;
-}
-/* The keyboard goes to the first chip, and shows there even after a mouse press: while a place is missing, its ring
-   is the mark of where to answer. */
-.wl-places[data-missing] .member-context .choice:first-child:has(input:focus) {
-  outline: var(--line-heavy) solid var(--ink);
-  outline-offset: 3px;
-}
-@keyframes wl-nudge {
-  0%,
-  35% {
-    outline: var(--line-heavy) solid var(--ink);
-    outline-offset: 3px;
-  }
-  100% {
-    outline: var(--line-heavy) solid transparent;
-    outline-offset: 3px;
-  }
 }
 .wl-drop {
   display: flex;
@@ -260,10 +234,9 @@
   }
 }
 
-/* City, program and class year under the chips: their labels in the card's small caps, like Your place at CWRU. */
+/* City and state, program and class year, first in the card: their labels in its small caps. */
 .wl-cwru {
   width: 100%;
-  margin-top: -8px;
 }
 .wl-cwru .cwru-field {
   gap: 0;

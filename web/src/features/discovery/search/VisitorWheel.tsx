@@ -4,7 +4,7 @@ import { artFor } from "../../../ui/art/bookArt";
 import type { ExpressionName } from "../../../ui/rig";
 import { reducedMotion } from "../../interview/librarian/pen";
 import type { BookCard } from "../BookReader";
-import { between, fitStage, type Stack } from "./fit";
+import { between, coveredBy, fitStage, KEYS_MIN_W, type Stack, widest } from "./fit";
 import { BOOK_RATIO, type Place } from "./hand";
 import { spring } from "./motion";
 import { type Approach, Specs, type Spot } from "./Specs";
@@ -140,7 +140,7 @@ export function VisitorWheel({
 }: {
   catalog: BookCard[];
   phone?: boolean;
-  /** How far a phone's on-screen keyboard covers the bottom of the window. */
+  /** How far an on-screen keyboard covers the bottom of the window. */
   keyboard?: number;
   /** Something has been typed in the field: the browse stops. */
   typed: boolean;
@@ -152,8 +152,15 @@ export function VisitorWheel({
   const layer = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   // A short window: the line, Join and the spectacles close up toward the header, then the books get smaller.
-  const fit = fitStage(geo.header + size.height, stackOf(geo), geo.W, geo.minW);
-  const at = (pair: Pair) => between(pair[0], pair[1], fit.squeeze);
+  const designW = size.height ? widest(geo.header + size.height, geo.header, geo.W, geo.minW, phone) : geo.W;
+  const fit = fitStage(geo.header + size.height, stackOf(geo), designW, geo.minW);
+  // Over a touch keyboard, all of it fits what is left above the keys; the wheel is scaled as one (WheelSearch).
+  const covered = coveredBy(keyboard, geo.header, size.height);
+  const keys =
+    covered > 0 ? fitStage(geo.header + size.height - covered, stackOf(geo), fit.W, KEYS_MIN_W) : null;
+  const keysScale = keys ? keys.W / fit.W : 1;
+  const squeeze = keys ? keys.squeeze : fit.squeeze;
+  const at = (pair: Pair) => between(pair[0], pair[1], squeeze);
   const W = fit.W;
   const HEADER = geo.header;
   const H2 = W * BOOK_RATIO;
@@ -205,15 +212,23 @@ export function VisitorWheel({
     return () => observer.disconnect();
   }, [HEADER]);
 
-  const bookTop = HEADER + size.height - 0.92 * H2;
+  const frontH = 0.92 * H2 * keysScale;
+  // The line, Join and the spectacles never go under the books: over a very tall keyboard, or in a
+  // very short window (a phone on its side), those stay lower.
+  const rise = size.height ? Math.min(covered, HEADER + size.height - frontH - stackFoot(geo, squeeze)) : 0;
+  const bookTop = HEADER + size.height - rise - frontH;
   const specsH = specsW * SPECS_RATIO;
   const specsTop = (joinFoot + bookTop - specsH) / 2;
-  const lift = Math.max(0, Math.min(at(geo.lift), bookTop - specsTop - specsH * (1 - geo.rest)));
+  // Over a keyboard it lifts only as far as its foot stays behind the keys.
+  const lift = Math.max(
+    0,
+    Math.min(keys ? 0.08 * H2 * keysScale : at(geo.lift), bookTop - specsTop - specsH * (1 - geo.rest)),
+  );
   /** Over the book `step` places along the wheel, at the browse's height. */
   const over = useCallback(
     (step: number): Spot => {
       const place = wheelPlace(step, W);
-      const x = size.width / 2 + Math.sin((place.angle * Math.PI) / 180) * place.pivot;
+      const x = size.width / 2 + Math.sin((place.angle * Math.PI) / 180) * place.pivot * keysScale;
       const half = specsW / 2;
       return {
         kind: "point",
@@ -222,7 +237,7 @@ export function VisitorWheel({
         w: specsW,
       };
     },
-    [W, size.width, specsTop, specsW],
+    [W, keysScale, size.width, specsTop, specsW],
   );
   const overRef = useRef(over);
   overRef.current = over;
@@ -234,7 +249,7 @@ export function VisitorWheel({
     if (!popped.current) return;
     setApproach({ kind: "follow" });
     setSpot(over(here.current));
-  }, [size.width, size.height, W, fit.squeeze, phone]);
+  }, [size.width, size.height, W, squeeze, Math.round(bookTop), phone]);
 
   /** Reads the book `step` places along: it lifts out of the fan and the floor takes its cover's colour. */
   const read = useCallback(
@@ -304,7 +319,7 @@ export function VisitorWheel({
       popped.current = true;
       const still = reducedMotion();
       // Up from behind the middle book.
-      setApproach({ kind: "pop", edge: HEADER + size.height - 0.92 * H2 });
+      setApproach({ kind: "pop", edge: bookTop });
       setSpot(overRef.current(0));
       // Reduced motion: no drift and no lift; they stay at the hello place, listening.
       if (still) {
@@ -352,7 +367,7 @@ export function VisitorWheel({
     const step = stepOf(rank, wheel.length);
     let place = wheelPlace(step, W);
     const lifted = !still && reading === step;
-    if (lifted) place = { ...place, y: place.y - lift };
+    if (lifted) place = { ...place, y: place.y - lift / keysScale };
     const look = looks.get(book.key) ?? {};
     // Once the opening has risen, a book lifts and sinks on the spring.
     const settled = reading !== null || popped.current;
@@ -373,7 +388,7 @@ export function VisitorWheel({
       className="sw-layer sv-layer"
       ref={layer}
       data-phone={phone || undefined}
-      data-keyboard={(phone && keyboard > 0) || undefined}
+      data-keyboard={covered > 0 || undefined}
       style={
         {
           "--floor-ms": "600ms",
@@ -407,7 +422,13 @@ export function VisitorWheel({
             Join
           </button>
         )}
-        <section className="sw-books" aria-label="Books">
+        <section
+          className="sw-books"
+          aria-label="Books"
+          style={
+            Math.abs(rise) > 0.5 ? { transform: `translateY(${-rise}px) scale(${keysScale})` } : undefined
+          }
+        >
           <Stage books={staged} width={W} label="Books" onOpen={onOpen} onInterest={interest} />
         </section>
       </div>

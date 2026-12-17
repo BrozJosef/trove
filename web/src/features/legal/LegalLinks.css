@@ -42,9 +42,6 @@
 .auth-go > .legal-agree {
   width: 100%;
 }
-.join-sheet-form .legal-agree {
-  margin-top: 2px;
-}
 /* The join page from 960px sets its actions in a row with a 26px gap (Auth.css); the line wraps under the button,
    16px below it. */
 @media (min-width: 960px) {

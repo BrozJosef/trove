@@ -54,12 +54,6 @@
     height: var(--join-h, var(--control));
     min-height: var(--join-h, var(--control));
   }
-  /* The keyboard is up: the floor fades with the wheel, so no strip of dots shows above the keys. */
-  .sv-layer[data-keyboard] .sw-floor,
-  .sv-layer[data-keyboard] .sw-books {
-    opacity: 0;
-    transition: opacity 150ms ease;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

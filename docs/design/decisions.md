@@ -1,6 +1,25 @@
 # Design decisions
 
-Decisions Josef has made about Trove's look and feel. Newest first.
+Decisions Josef has made about Trove's look and feel, as a log. Mostly newest first; a few of the newest are at the end. A line
+starting "Reversed", "Replaced" or "Changed" under a heading means the entry no longer holds. To build something, read
+[system.md](system.md), not this. Files named in entries from before 2026-12-05 may now be in [archive/](archive/).
+
+## 2026-12-16: the design guide is a base, not a fence (Josef)
+
+- "Fill the gaps but still allow for freedom in design and building on top of this, this should serve as a base, it doesnt prohibit other
+  designs or unique implementations where the use case demands one."
+- `system.md` now lists what is firm in one short section; everything else in it is a default with its reason. New entries: picking
+  times, dialogs, menus, files, the cover studio, emails, words, accessibility.
+
+## 2026-12-16: joining, for CWRU only (canvas page "Sign in and join", board JoinCwru; approved by Josef)
+
+- For now, only people who study or studied at CWRU can join (`docs/trove.md` §9.2). Join asks it in one row titled "At CWRU" (Josef): Student,
+  Alum or Neither. It comes first. "Neither" replaces the rest of the form, in place, with a short line and the way to the shelf.
+- City and state (was "City"), program as a plain field, and class year stay in the résumé box before the interview, all optional.
+- The founder checkbox goes everywhere (Josef: "I just wanted the 'founder' checkbox removed").
+- The closed 3D book keeps floating on the left, unchanged. On a phone, first and last name share a line.
+- On a phone there is no join sheet over a book: asking to check it out opens the regular page, with the book carried through.
+- Set aside the same day: "Who are you?" as its own page (its board is removed), and the library-card version of it.
 
 ## 2026-12-13: with no book to pick, the Librarian is reading in the pick band (canvas page "Open library", board PickEmpty, A; approved by Josef)
 
@@ -35,6 +54,8 @@ are spec; the rest of the bar on the board is a rough redraw.
 - Chapter summaries are dropped completely: from the contents page, from the contents beside a chapter, from My book, and the AI stops writing them. Rows are 9px above and 10px below each title.
 
 ## 2026-12-10: a hugging label under a blended author's name, only where measured (canvas page "The book", board CoverNames; approved by Josef)
+
+> **Replaced 2026-12-13 by "a cover name gets a label only where a letter loses its edge", above**.
 
 - Where the name lands on busy paint, it sits on a flat label in the cover's ground colour, as wide as its widest line. Everywhere else, no label.
 - When it shows is measured per book (more than 2% of the name's area under 3:1 with the ink), so it never appears unnecessarily. The soft wash, dot cloud and letter outline were drawn and set aside.
@@ -222,6 +243,8 @@ are spec; the rest of the bar on the board is a rough redraw.
 
 ## 2026-12-07: sign in and join, in the new language (canvas page "Sign in and join", board AuthUp; approved by Josef)
 
+> **Built**. One line changed since: under "Join Trove." it now says "Your next chapter, from someone who lived it." (2026-12-13).
+
 - **Josef:** polish the login and signup screens to match the new designs.
 - **Drawn:** join (with the name filling the cover), sign in and confirm, on desktop and phone.
 - **One paper page.** The split, the white form panel and the full dot field go. In their place is the floor of
@@ -330,6 +353,8 @@ are spec; the rest of the bar on the board is a rough redraw.
   - Board frame 5 now says that the spectacles park in the hero's words rather than fading behind the book.
 
 ## 2026-12-07: search at two speeds, two redesigns (Josef; waiting for his pick)
+
+> **Partly reversed 2026-12-08**: the books move by one rule, not four moves ([smart-search.md](smart-search.md), "How the wheel's books move").
 
 - Josef: the Librarian's AI picks take seconds while only word matching runs, and with one book in the centre a late
   pick swaps out the book you started reading. He asked for two redesigns built around the moving spectacles and the
@@ -454,12 +479,16 @@ are spec; the rest of the bar on the board is a rough redraw.
 
 ## 2026-12-06: a search seeds "Help me write it" (Josef)
 
+> **Reversed 2026-12-08**: there is no reader card and no "Help me write it" (`docs/trove.md`, checkouts).
+
 - **A checkout reached from a search starts from that search.** The reader card still opens empty. "Help me
   write it" shows what the member asked the shelf and asks its one question from there, then drafts the card
   only from the member's answer. Reached any other way, it starts as before. Drawn on the Librarian search
   board (SearchMain, "From a search to a checkout"); the search direction itself is still Josef's to pick.
 
 ## 2026-12-06: open browsing, the board's last questions answered (Josef)
+
+> **Partly reversed**: the pick is one weekly pick for everyone without a book, visitors included, and the reader card is gone (2026-12-08).
 
 - **The Librarian's pick for signed-out visitors is a sample.** It shows a different shelved book on each visit,
   chosen without an AI call. Its line is a quote from that book's own chapters, so it stays grounded in what the
@@ -470,6 +499,8 @@ are spec; the rest of the bar on the board is a rough redraw.
   card.
 
 ## 2026-12-06: open browsing approved (Josef), ready to build (board OpenLibrary)
+
+> **Partly reversed**: visitors can search, three a day (2026-12-14). The reader card is gone (2026-12-08).
 
 - **Visitors browse without an account.** They can see the shelf and open books. Search and checking a book
   out need an account. Signed out, the search field opens a Join panel.
@@ -515,6 +546,8 @@ are spec; the rest of the bar on the board is a rough redraw.
 
 ## 2026-12-05: brand, shading C picked; the open extrusion refined (board Brand; not yet approved)
 
+> **Reversed the same day by "brand approved"**: round 3's letters, tight spacing, shallow depth.
+
 - **Josef:** go with C, tone on the face and an open depth, but refine the extrusion; it didn't look professional.
 - The depth is now drawn as a real solid, painted back to front: the back face, then each side face that turns
   toward the viewer, then the front face.
@@ -529,6 +562,8 @@ are spec; the rest of the bar on the board is a rough redraw.
 - The six-option grid is gone from the board.
 
 ## 2026-12-05: brand, the depth becomes a true extrusion; six shading options (board Brand; waiting for Josef's pick)
+
+> **Reversed the same day by "brand approved"**: the deep extrusion was too much.
 
 - **Josef:** the depth looked unpolished. Rebuild it as a true extrusion, where every corner runs back on a straight
   diagonal. The logo itself stays flat; this is only about the depth. Show options for the dot shading.
@@ -579,6 +614,8 @@ are spec; the rest of the bar on the board is a rough redraw.
 - Drawn on both boards: the phone's cover sheet, menu and notebook, and the desktop reader spreads.
 
 ## 2026-12-05: brand, round 3 (canvas page "Brand", board Brand3; waiting for Josef)
+
+> **Replaced the same day by the manga lettering ("brand approved")**. The line "the book you haven't written yet" was dropped 2026-12-13.
 
 - **Josef:** "We need a new logo and marketing identity."
 - **Starting point:** rounds 1 and 2 were drawn before the product found its look. Round 1 was too basic, and round 2
@@ -709,6 +746,8 @@ are spec; the rest of the bar on the board is a rough redraw.
 
 ## 2026-12-05: sign in and join, unified (canvas page "Sign in and join", board AuthUnify; waiting for Josef)
 
+> **Replaced 2026-12-07 by "sign in and join, in the new language"**: the dot floor and the 3D book are back.
+
 - **Josef:** a polished, unified sign up and log in, today beside updated, desktop and phone, with shadows that don't
   look weird or noisy, led by the page's purpose.
 - **Board:** today's screens (captured from a local copy at 1440 and 390) beside the redesign for join, the typed
@@ -729,11 +768,15 @@ changes a book already on the shelf; the red button's label.
 
 ## 2026-11-23: five logo options (canvas page "Logo"; waiting for Josef's choice)
 
+> **Replaced 2026-12-05 by the manga lettering ("brand approved")**.
+
 Five ink-only logo options for the website, chosen from twelve ideas against the mission (a book and a person, not a social network), the feel (printed, calm, literary) and the job (16px favicon, 26px header, avatar, one colour, on paper and black):
 A Ribbon (the T is a notched bookmark), B Open V (the V is an open book), C Stacked T (the T is two books), D The book (the product's book object with a T), E Stamp (a library date stamp, "Checked out"). An independent critic
 reviewed the first render; its fixes are applied (kerning, drawn wordmarks so none depends on a loaded font, true cut-outs, a small master for the book and the stamp). Its ranking: Ribbon, The book, Stacked T, Stamp, Open V.
 
 ## 2026-11-19: strata, finished (canvas page "Final designs"), waiting for Josef
+
+> **Reversed 2026-12-05**: strata left the app completely. Every cover is a watercolour. This holds for every strata entry below.
 
 - **Josef:** strata has potential but the execution felt unpolished, game-like, and the arrangement not thoughtful.
   An engraved-line evolution was tried and rejected ("much closer to the original blocky strata").
@@ -1314,6 +1357,8 @@ reviewed the first render; its fixes are applied (kerning, drawn wordmarks so no
 
 ## 2026-11-19: three ways to show one book (the book screen)
 
+> **Partly reversed 2026-12-10**: no summaries under chapter titles.
+
 - **Josef:** not yet sure how the book focus screen should work. Besides the full book page, two more UI approaches,
   one of them the current app's mechanic (the book opens to its pages) optimised and polished.
 - **Canvas page "Fresh directions",** to the right of the strata row, under the note "Book screen":
@@ -1346,7 +1391,7 @@ reviewed the first render; its fixes are applied (kerning, drawn wordmarks so no
   - **C, pulled from the shelf** (`FreshReaderPanel`): a side panel over the shelf, which stays in place shaded in
     dots with the book's slot left open. Previous and Next step along the shelf; chapters open in place; a link to
     the full page (A).
-- Generated by `docs/design/shelf/reader_boards.py`. Not decided: which one (or which mix) the app uses.
+- Generated by `docs/design/archive/boards/reader_boards.py`. Not decided: which one (or which mix) the app uses.
 
 ## 2026-11-19: typography for each cover direction, waiting for Josef
 
@@ -1415,6 +1460,8 @@ reviewed the first render; its fixes are applied (kerning, drawn wordmarks so no
 
 ## 2026-11-18: cover direction H, round 3: back to Strata, solid and detailed, waiting for Josef
 
+> **Reversed 2026-12-05**: strata left the app.
+
 - **Josef:** the 3D voxel look doesn't work well. Go back to the Strata slabs and refine them with more detail and a
   more solid feel. The voxel page stays on the canvas for reference only.
 - **Now (`docs/design/art/strata/`):** courses sit tight with no paper between them; each slab has a lit top edge, a
@@ -1426,6 +1473,8 @@ reviewed the first render; its fixes are applied (kerning, drawn wordmarks so no
 - **Still open:** the Fixed-tier yes for art on the book object, and who picks a design.
 
 ## 2026-11-18: cover direction H, round 2: voxel scenes (replaces the 2D Strata look), waiting for Josef
+
+> **Reversed 2026-11-18**: not voxels. Later, not strata either.
 
 - **Josef on round 1:** too rough and basic. These are book covers, not page art: eventually dozens of designs
   members pick from, each leaving room for the title. Make it much closer to the reference, a 3D scene of small
@@ -1439,6 +1488,8 @@ reviewed the first render; its fixes are applied (kerning, drawn wordmarks so no
   design). The Strata page stays on the canvas for reference.
 
 ## 2026-11-18: cover direction H, Strata (stacked-slab landscapes), waiting for Josef
+
+> **Reversed 2026-12-05**: strata left the app.
 
 - **Josef:** experiment with the stacked-slab landscape art from his references (mountains, water and trees built
   from horizontal bars), refined, on the cover and inside the book too, so the white UI lets the art be the hero.
@@ -1459,12 +1510,16 @@ reviewed the first render; its fixes are applied (kerning, drawn wordmarks so no
 Pending Josef's feedback.
 ## 2026-11-19: Kit 3 "Folio" APPROVED by Josef and sent for implementation, without the interview (the interview is the Librarian's notebook)
 
+> **Partly reversed**: its hatching, card shadows and button shadows are gone (2026-12-07 and after). Its small corners and square search field stay.
+
 Josef asked for the polished Kit 3 direction to be sent for implementation. The Kit 3 board now holds only the parts sheet and the shelf front page; its interview frames are removed, because the interview is the
 Librarian's notebook (canvas page "Librarian notebook"). Approved by Josef on 2026-11-19 ("I approve all six", relayed by the orchestrator). The six changes to the fixed tier this look makes: cross-hatch shade on card spines and under shelf ledges (dots stay for cast shadows); a 5px corner radius
 (8px on the black cover, 3 to 5px on the book cover) in place of square corners; a square search field and avatar; a notched ribbon bookmark on the one line that needs you; shelf arrows that scroll each
 shelf in place instead of "See the whole shelf"; the black cover's book has no dot shadow. The genre tabs and filter chips are gone from the front page. Record: docs/design/system.md, Additions, "Folio".
 
 ## 2026-11-19: the Librarian's notebook, round 2 (Interview 4; APPROVED by Josef, 2026-11-19, canvas v127)
+
+> **Reversed 2026-12-07**: the notebook is gone. The interview is one question and one answer box; only the red pencil stayed.
 
 Scope answers came from Josef through the orchestrator: red ink (approved as an exception to "red is the primary action and nothing else"), a commentary notebook (chapter, connection, saving,
 clip, note), the next question circling or ticking its source, the notebook hidden after the reveal and returning trimmed when the author reopens the interview, and the extras: pasted and
@@ -1509,6 +1564,8 @@ question setting in, and a phone. Also: the ribbon bookmark on the front page no
   next question setting in, and a phone. Needs Josef's yes: the 68px leading letter (type table stops at 22).
 
 ## 2026-11-18: Folio v3 (Josef: too busy, no stripes, shade with cross-hatching)
+
+> **Reversed**: no hatching anywhere (last piece gone 2026-12-07, with the shelf's dot shade).
 
 Folio was too busy and its secondary buttons were unreadable. v3: no stripes anywhere (including under buttons); page thickness and the spine are
 shaded with diagonal cross-hatching and dots stay only for cast shadow; tabs are low and the open tab is the page's own paper; the cover is plain
@@ -1667,6 +1724,8 @@ details, and hover, press and busy states. Nothing here is decided and no app co
 
 ## 2026-11-07: books show the full name
 
+> **Changed 2026-11-15**: a long name may run to four lines.
+
 - **Orchestrator, after Josef talked to the advisor (ce8f005, trove.md §3 and §9.1):** a book shows the author's full name,
   not just the first name. Nothing else from the résumé (no headline, employer, genre or count).
 - **Fit:** the name stays Plex 600, 9.5px, caps, +0.12em, now at line-height 1.3. It wraps (also at a hyphen) and stops at
@@ -1720,6 +1779,8 @@ Pending Josef's feedback.
 
 ## 2026-11-06: cover directions, round 1
 
+> **Reversed 2026-11-07 and after**: the full name, under the title.
+
 - **Josef:** explore the book cover. White ground for contrast, title at the top, titles can carry color, art
   from Japanese art forms, personalized by choice (not by what the book says), designed for the size it shows at.
 - **New canvas page "Covers"**, board `CoverDirections`: five directions, each shown at 236x344, 122x178 (five
@@ -1733,11 +1794,13 @@ Pending Josef's pick (one, or a mix).
 
 ## 2026-11-06: the design system (Manga screentone), and the docs enforce it
 
+> **Partly reversed**: corners are 5px, not square; the search field and avatar are not pills (2026-11-18). The live tokens are `web/src/ui/styles.css`.
+
 - **Chosen:** manga B2 (top navigation, B's banner and shelves, the red framed button) is the reference screen.
   Black ink on white paper, dot tone for shade, one burst, one red for the primary action only.
 - **New canvas page "Design system":** the reference shelf and a sign-in screen, then Foundations, Components
   (actions and forms; content and structure) and How to use it. Authoritative rulebook: `docs/design/system.md`.
-  Reference CSS: `docs/design/system/tokens.css`.
+  Reference CSS: `docs/design/archive/tokens-2026-12-05.css`.
 - **Red changed to `#D42A27`** so white text passes AA (5.0:1).
 - **Balance:** rules sit in three tiers: fixed (human's yes), defaults (follow or explain), free (design new
   things, record them under Additions). CLAUDE.md, CONTRIBUTING.md, architecture.md and plan.md now point to it.
@@ -1792,6 +1855,8 @@ Pending Josef's pick (one, or a mix).
 Pending Josef's pick (one, or a blend).
 
 ## 2026-11-06: direction 5, working tool (a clean break from the material looks)
+
+> **Reversed the same day**: black ink on paper, with one red.
 
 - **Feedback:** the marble, cloth, shadow and daylight directions all read as games or toys. Trove is
   professional software and should feel mature and considered. Start over.
@@ -1862,6 +1927,8 @@ Pending Josef's pick.
 
 ## 2026-11-05: the shelf page, direction 2 (light and shadow)
 
+> **Reversed 2026-11-06 by the design system**: ink on paper and screentone, not warm colours.
+
 - **Direction 1 (cloth and oak) is not the one.** It stays on the canvas for reference.
 - **Avoid the tells of AI-made design.** The list is in `docs/design/ai-tells.md`. It guides
   choices without banning basic elements.
@@ -1889,6 +1956,8 @@ Pending Josef's review of the new canvas.
 
 ## 2026-11-23: brand, round 1 (logo and identity)
 
+> **Replaced 2026-12-05 by the manga lettering**.
+
 - **Josef asked** for a logo and the whole brand identity on a new canvas page, starting from the mission and the
   feeling, then ideas, critique, and three kept. New page **Brand**: `BrandThink` (mission, feeling, what any mark
   must do, twelve ideas with a verdict each) and three identities, each with hero lockups on paper and ink, the mark
@@ -1908,9 +1977,11 @@ Pending Josef's review of the new canvas.
   feature, a call length, naming two members who met). Not taken: the critic wanted the search pill and round avatar
   squared, but the system allows exactly those two pills; it wanted C's wordmark in Newsreader, kept in Barlow so the
   three directions differ in voice. Its pick was B, after a hand-drawn pass on the profiles.
-- Source: `docs/design/shelf/brand_boards.py`.
+- Source: `docs/design/archive/boards/brand_boards.py`.
 
 ## 2026-11-23: brand, round 2
+
+> **Replaced 2026-12-05 by the manga lettering**.
 
 - **Josef:** none of round 1 ("all of them are too basic"); new fonts are welcome, and the site's fonts may switch to
   move away from the AI-generated look. Round 2 sits under round 1 on the Brand page: `Brand2Think` (why round 1
@@ -1932,7 +2003,7 @@ Pending Josef's review of the new canvas.
   and small sizes cropped tight; B moved off Bricolage (itself a startup default) and off blue-and-yellow (a flag);
   C's mark was repainted as a gull-wing open book; invented features and job titles were taken out of the copy.
   The critics split: the first picked C, the second A.
-- Source: `docs/design/shelf/brand2_boards.py`.
+- Source: `docs/design/archive/boards/brand2_boards.py`.
 
 ## 2026-11-23: the dusk lighthouse's beam and book screen; the city bridge; the winter firs
 
@@ -1953,6 +2024,8 @@ Pending Josef's review of the new canvas.
   skirt-like bottom tiers); all fixed. Checked in local renders, not on the live canvas.
 
 ## 2026-11-23: brand 2C (Wet Ink), typography and marketing refined
+
+> **Replaced 2026-12-05 by the manga lettering**.
 
 - **Josef: "refine the typography and marketing for 2C, keep the logo".** The painted mark is unchanged.
 - **Wordmark tuned:** the T–r gap closed by 5.5% and the word tracked −1.2%; a stacked lockup with the tagline "the
@@ -1979,6 +2052,8 @@ Pending Josef's review of the new canvas.
   Checked in local renders only.
 
 ## 2026-11-23: watercolor art set 1 approved for the app
+
+> **Replaced**: set 3, forty arts, and no strata (2026-12-05, 12-07).
 
 - **Josef:** "all the books that you have book screens for in the watercolor section, so that's the 10 books, you may
   send those to UI implementation to get them into the app." Not the three covers without a book screen (round 1
@@ -2026,6 +2101,8 @@ Pending Josef's review of the new canvas.
 
 ## 2026-11-23: strata builds itself (demo, the lake), following the terrain
 
+> **Reversed 2026-12-05**: strata left the app.
+
 - **Josef:** strata covers animate too, for picks and in the design studio (never sign-in), on the watercolours'
   clock; then, of the first try (layers far to near, each bottom-up): "understand the terrain and the layout of the
   image ... the layering, the timing doesn't make sense."
@@ -2047,6 +2124,8 @@ Pending Josef's review of the new canvas.
   slab settled at ~11.7 s; still ends on the cover pixel for pixel at 13.5 s; quick at 0.3 of the time.
 
 ## 2026-11-23: fast everywhere but the intro; strata animations for all ten
+
+> **Reversed 2026-12-05**: strata left the app.
 
 - **Josef:** "the slower animation is only going to be used for watercolor in the intro screen, and then even at
   the reveal of your books and in the design studio, it's going to be the fast animations ... drop the slow Strata

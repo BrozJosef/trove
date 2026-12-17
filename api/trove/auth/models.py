@@ -123,7 +123,7 @@ class TimeZoneUpdate(RequestBody):
 
 class MemberContextUpdate(RequestBody):
     """How the member relates to CWRU (student, alumni, both, or not part of CWRU). It doesn't limit who they can
-    meet. Founder is no longer asked: left out, a stored value stays."""
+    meet. Founder is optional: left out, a stored value stays."""
 
     affiliations: list[Affiliation] = Field(min_length=1, max_length=2)
     founder: bool | None = None
@@ -157,11 +157,17 @@ class CwruDetailsUpdate(RequestBody):
 
 
 class WhoAreYou(CwruDetailsUpdate):
-    """What "Who are you?" asks before there's an account. Trove is for CWRU students and alumni, so there is no
-    "no" to send. A soft block: the answer is the person's own word."""
+    """What Join asks before there's an account: "At CWRU", Student, Alum, or both. For now only people who study or
+    studied at CWRU can join (docs/trove.md §9.2), so there is no "not part of CWRU" to send."""
 
-    role: Literal["student", "professional"]
-    affiliation: Literal["current_student", "alumni"]
+    affiliations: list[Literal["current_student", "alumni"]] = Field(min_length=1, max_length=2)
+
+    @field_validator("affiliations")
+    @classmethod
+    def affiliations_are_unique(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("Choose each affiliation only once.")
+        return value
 
 
 class SignupRequest(LoginRequest):

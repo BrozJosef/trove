@@ -7,7 +7,7 @@ How Trove is put together. For what the product is, see [trove.md](trove.md).
 ```
 Browser ── web/ (React, Vite) ── /api/* ──► api/ (FastAPI) ──► MongoDB Atlas
                                                   └──────────► Claude (Anthropic API)
-                                                  └──────────► SMTP (email)
+                                                  └──────────► Brevo (email)
 ```
 
 In development, Vite serves the app on `:5173` and forwards `/api/*` to FastAPI on `:8000`,
@@ -34,29 +34,53 @@ removing the `/api` prefix. The frontend never talks to MongoDB or Claude direct
   list (`$in`), not once per item, and runs independent reads together with `asyncio.gather`. See
   `Lookups` in `trove/checkouts/router.py`.
 - **Errors:** validation errors never echo submitted values, and database errors become a
-  generic 503. Every response is `Cache-Control: no-store` except the API docs.
+  generic 503. Responses are `Cache-Control: no-store`, except the API docs, `/status`
+  and pictures used in emails.
 
 ### Data ownership
 
-| Collection | Owner | Notes |
-|---|---|---|
-| `users` | auth | Unique on `email` (stored lowercase); optional member-supplied current-student/alumni affiliations and founder status |
-| `sessions` | auth | Token hash, expiry via TTL index |
-| `auth_attempts` | auth | Rate-limit counters, TTL index |
-| `notifications` | notifications | One document per email sent, `_id` = dedupe key |
-| `email_outbox` | notifications | An email whose send failed, with its rendered message (no unsubscribe token, no address), `_id` = dedupe key; tried again after 1 min, 10 min, 1 h and 6 h, then given up |
-| `checkouts` | checkouts | One per checkout. `open` is true while requested or accepted; unique on reader + book while open. Unanswered ones expire on read, no background job. After "Did you meet?": `status` `returned`, each person's private answer under `answers.<user id>`, and `met` (a Past meet). Overdue readings return on read too |
-| `messages` | messaging | One per message or app note (`sender_id` null for a note), with the checkout id and both people. The checkout note isn't copied here |
-| `message_threads` | messaging | One per checkout (`_id` = checkout id): each person's last read, latest incoming message and last email, for the private marker and the 10-minute email gap |
-| `recommendations` | discovery | One seven-day Librarian pick per member; invalidated when either public book changes or the recommended book leaves the shelf |
-| `match_profiles` | discovery | Legacy D3 extraction cache; no longer written after direct Librarian selection, retained for account-deletion cleanup |
+Each feature's `api/trove/<feature>/__init__.py` describes its collections in full.
 
-Each new feature adds its rows here in the PR that creates its collections.
+| Owner | Collections |
+|---|---|
+| auth | `users`, `sessions`, `auth_attempts` (attempt limits), `book_claims` (private notes on books made for people who haven't joined) |
+| books | `books`, `bookmarks` (private wishlists), `unclaimed_tombstones` (seeded books that must not come back) |
+| interview | `interviews`, `resume_texts` (deleted after 30 days), `reading_questions` (the question after a meeting), `sparks` (unused) |
+| discovery | `recommendations`, `weekly_picks`, `librarian_answers` (a week's cache), `librarian_calls` and `visitor_searches` (limits), `catalogue`, `search_concepts`, `search_facts`, `match_profiles` (unused) |
+| checkouts | `checkouts`, `checkout_reports`, `checkout_blocks` |
+| messaging | `messages`, `message_threads` |
+| meetings | `meetings`, `free_time` |
+| notifications | `notifications` (one per email sent), `email_outbox` (failed sends, retried) |
+
+`api/trove/talks` drafts books from public interviews. It owns nothing and has no routes or screens.
+A pull request that adds a collection adds it here and registers its cleanup with `@on_account_deleted`
+(`trove.auth.service`) if it holds anything about a member.
+
+### Functions features call on each other
+
+These are in each feature's `service.py`. If you change one, fix its callers in the same pull request.
+
+| Function | What it gives |
+|---|---|
+| `books.get_public_book(db, book_id)` | The book as readers see it, or `None` if it isn't on the shelf. It includes `author_id` and `copies` for other features' logic; never show either |
+| `books.get_book_of(db, user_id)` | That member's own book, whatever its state |
+| `books.has_finished_book(db, user_id)` | Whether they may check a book out: theirs is on the shelf, or was |
+| `books.list_shelf(db, *, limit, ...)` | Public books, newest first |
+| `interview.nothing_open(db, user_id)` | Whether no questions or changes are open on their book |
+| `interview.ask_after_reading(db, author_id, checkout_id)` | Queues the author's one question after a meeting. Safe to call twice |
+| `auth.first_name_of(db, user_id)` | For greetings. Books show the full name |
+| `auth.contact_details_of(db, user_id)` | What they chose to share. Call it only after an accepted checkout |
+| `checkouts.get_checkout_for(db, checkout_id, user_id)` | The checkout, if this person is in it |
+| `checkouts.fully_checked_out(db, books)` | Which of these books the shelf should hide. Never a label or count |
+| `checkouts.past_meets(db, user_id)` | People they've met. Nothing uses it yet; it is for recommending a book to someone |
+| `messaging.post_note(db, checkout_id, text, event=None)` | Posts a short app note into an open conversation |
+| `messaging.email_new_message(db, message)` | Emails whoever didn't write it, at most every 10 minutes. Run it in the background |
+| `messaging.checkouts_with_new_messages(db, user_id, checkouts)` | For the private "New message" marker |
 
 ## AI
 
 - All Claude calls go through `trove.ai.client.Claude`. It sets the model (`ANTHROPIC_MODEL`,
-  default `claude-opus-5-5`) and turns on server-side refusal fallback for models that support
+  default `claude-sonnet-5-5`; never an Opus model, and Haiku for small steps) and turns on server-side refusal fallback for models that support
   it. A refusal raises `ClaudeRefused` rather than coming back as a normal response.
 - Prompts are Markdown files in `trove/ai/prompts/<feature>/`, loaded with `load_prompt`. Keep the
   prompt prefix stable (no dates or member data in it) so prompt caching works.
@@ -78,8 +102,8 @@ Each new feature adds its rows here in the PR that creates its collections.
   fetches what it needs to show, and the `LoadingGate` in `App.tsx` keeps the screen hidden until none
   is left, with a still placeholder after 200ms. Signed-in pages are split out with `lazy` and preloaded
   once the first screen is up.
-- Design tokens are CSS variables in `src/ui/styles.css`. The look is the Manga screentone design system:
-  rules in `docs/design/system.md`, reference CSS in `docs/design/system/tokens.css`.
+- Design tokens are CSS variables in `src/ui/styles.css`. The look and how to design with it:
+  `docs/design/system.md`.
 
 ## Hosting
 
@@ -89,8 +113,9 @@ See [deploy.md](deploy.md).
 ## Testing
 
 - **API:** pytest with an async HTTP client against the real app.
-  - Database tests use a real MongoDB and a throwaway `trove_test_*` database. Locally that's
-    the cluster in `.env` (or `TROVE_TEST_MONGODB_URI`); in CI it's a MongoDB service container.
+  - Database tests use a real MongoDB and a throwaway `trove_test_*` database. Locally, set
+    `TROVE_TEST_MONGODB_URI` to one on your own machine (CONTRIBUTING.md, "Tests"); without it they use the far slower
+    shared cluster. In CI it's a MongoDB service container.
   - Claude is replaced by `FakeClaude`.
 - **Web:** Vitest with jsdom and Testing Library.
 - **CI** (`.github/workflows/ci.yml`) runs lint, format, tests, the API-client freshness check,

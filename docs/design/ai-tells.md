@@ -24,7 +24,7 @@ still allowed. What's ruled out is the reflex.
 - Near-black with neon or a single acid accent; cyan on black.
 - Pure #000 or #fff grounds.
 - **The second wave:** cream (about #F4F1EA) with terracotta or clay (about #D97757). Swapping
-  purple for this just moves to the next default. (Trove's direction 1 sat close to it.)
+  purple for this just moves to the next default.
 - A different accent for every card or tab; status dots on everything.
 - Grey secondary text on colored or dark grounds.
 
@@ -47,7 +47,7 @@ still allowed. What's ruled out is the reflex.
 - A thick colored border down one side of a card.
 - Decorative sparklines that show no data.
 
-## Depth, shadow and effects (most relevant to the shadow direction)
+## Depth, shadow and effects
 - **One identical shadow on everything** (`rgba(0,0,0,.1)`, `shadow-md`). Elevation that doesn't
   follow hierarchy.
 - Soft shadows on every container just to separate it.

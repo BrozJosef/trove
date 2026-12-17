@@ -1,4 +1,4 @@
-"""The Librarian's red pencil: marks on the answer being typed (docs/librarian-plan.md; mechanics from
+"""The Librarian's red pencil: marks on the answer being typed (docs/archive/librarian-plan.md; mechanics from
 docs/LIBRARIAN_SPEC.md). There is no notebook: since 2026-12-07 nothing keeps working out of sight, and
 the next question is chosen by the question call alone (Josef).
 
@@ -22,7 +22,7 @@ from trove.ai.prompts import load_prompt
 from trove.interview import silence
 from trove.interview.engine import Turn
 
-# A cheap, quick model reads over the member's shoulder; Opus still writes the questions and the book.
+# A cheap, quick model reads over the member's shoulder; Sonnet writes the questions and the book.
 # Thinking stays on: off, the notes in Overdue got markedly less sharp and much rarer.
 NOTES_MODEL = "claude-haiku-5-5"
 NOTES_EFFORT = "low"

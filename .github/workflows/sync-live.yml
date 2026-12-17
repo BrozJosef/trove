@@ -4,7 +4,8 @@ name: Copy main to the live site
 # This file reaches both repositories, and does its work only in the second. See docs/deploy.md, "Two repositories".
 on:
   schedule:
-    - cron: "*/5 * * * *" # GitHub often starts these late. Run it from the Actions tab to copy at once.
+    # Off the round minutes, when GitHub is busiest. It can still start late; run it from the Actions tab to copy at once.
+    - cron: "3-58/5 * * * *"
   workflow_dispatch:
 
 permissions:

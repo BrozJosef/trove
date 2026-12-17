@@ -34,9 +34,10 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>Whether you have confirmed your email, your time zone, and whether you want emails.</li>
           <li>
-            Your place in the CWRU community (student, alumni, both, or not part of CWRU), whether you are a
-            founder, and, if you give them, your program, class year and where you live. You choose these;
-            nothing is worked out from your email address.
+            Your place in the CWRU community (student, alumni or both; members from before joining was limited
+            to CWRU may have said they are not part of it), and, if you give them, your program, class year
+            and your city and state. You choose these; nothing is worked out from your email address. We no
+            longer ask whether you are a founder, but an answer given earlier is still kept on older accounts.
           </li>
           <li>
             The contact details you share once an author says yes: your email always, and a LinkedIn link and
@@ -45,9 +46,10 @@ const SECTIONS: LegalSection[] = [
         </ul>
         <h3>Your résumé, if you add one</h3>
         <p>
-          Trove reads the text out of the PDF and keeps that text, not the file. It is used only to choose
-          interview questions; nothing from it goes into your book. The text is deleted once your book is
-          written, or 30 days after you last worked on an interview you haven’t finished.
+          Trove reads the text out of the PDF and keeps that text, not the file. It is used to choose
+          interview questions and to find the search facts below; nothing from it goes into your book. The
+          text is deleted once your book is written, or 30 days after you last worked on an interview you
+          haven’t finished.
         </p>
         <h3>Your interview and your book</h3>
         <ul>
@@ -85,6 +87,15 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>A count of your Librarian searches in the past hour, to keep use fair.</li>
           <li>
+            Search facts taken from your résumé and your answers, such as companies, fields, places and your
+            time at CWRU. They help people find your book, and the Librarian may mention them when it suggests
+            your book. They aren’t printed on it.
+          </li>
+          <li>
+            If you search without an account: a count of your searches for 24 hours, kept for your browser
+            and, in scrambled form, for your internet address.
+          </li>
+          <li>
             Topic tags and search words worked out from the chapters of books on the shelf, so search can find
             them.
           </li>
@@ -92,7 +103,8 @@ const SECTIONS: LegalSection[] = [
         <h3>Signing in and email</h3>
         <ul>
           <li>
-            One sign-in cookie, which lasts 30 days and can’t be read by the page’s scripts. Trove uses no
+            One sign-in cookie, which lasts 30 days, and, if you search without an account, one cookie that
+            counts your searches, which lasts a year. Neither can be read by the page’s scripts. Trove uses no
             advertising or tracking cookies.
           </li>
           <li>Short-lived counts of sign-in and code attempts, to stop guessing.</li>
@@ -112,7 +124,8 @@ const SECTIONS: LegalSection[] = [
           <strong>The shelf is public.</strong> Anyone can read the books on it, signed in or not, and search
           engines may list them. A book shows its title, cover, chapters and its author’s full name. Nothing
           else from your account or résumé appears on it: no employer, job title, links or contact details.
-          Searching the library needs an account.
+          The Librarian may also mention your search facts when it suggests your book to someone. Anyone can
+          make a few searches a day without an account.
         </p>
         <p>
           <strong>Contact details are shared only on a yes.</strong> When an author accepts a checkout, the
@@ -211,10 +224,11 @@ const SECTIONS: LegalSection[] = [
     heading: "Books for people who haven’t joined",
     body: (
       <p>
-        Some books on the shelf were made for people who haven’t joined Trove yet, from their own interview
-        material. They show the person’s full name only, and nobody can check them out until that person
-        joins. The person’s email and notes are kept privately for when they join. If a book was made for you
-        and you want it taken down, write to {CONTACT_EMAIL} and the Trove team will take it down.
+        Some books on the shelf were made for people who haven’t joined Trove yet. AI drafted them from what
+        each person said in public interviews, talks and articles. They show the person’s full name only, and
+        nobody can check them out until that person joins. The person’s email and notes are kept privately for
+        when they join. If a book was made for you and you want it taken down, write to {CONTACT_EMAIL} and
+        the Trove team will take it down.
       </p>
     ),
   },

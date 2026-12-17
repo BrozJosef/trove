@@ -24,6 +24,9 @@ services:
       # The real cap is the spend limit in the Anthropic console.
       - key: AI_BUDGET_USD
         sync: false
+      # Who is emailed when the AI stops for a reason a person must fix (no credit, a bad key).
+      - key: AI_ALERT_EMAIL
+        sync: false
       # Email. Render's free tier blocks SMTP ports, so mail goes through Brevo's web API (HTTPS). Without
       # BREVO_API_KEY (or SMTP_HOST) nobody receives a verification code. EMAIL_FROM must be a sender
       # verified in Brevo.
@@ -48,6 +51,6 @@ services:
         sync: false
       - key: API_URL
         sync: false
-      # Render's load balancer is one proxy in front of the app (see docs/deploy.md, "Check this once live").
+      # Render's load balancer is one proxy in front of the app (see docs/deploy.md, "When something breaks").
       - key: TRUSTED_PROXY_HOPS
         value: "1"

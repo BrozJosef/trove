@@ -30,7 +30,10 @@ export function upright<T>(book: HTMLElement, measure: () => T): T {
   const { rotate, translate } = book.style;
   book.style.rotate = `${-tiltOf(book)}deg`;
   const now = middle();
-  book.style.translate = `${was.x - now.x}px ${was.y - now.y}px`;
+  // The fan may be drawn smaller, over a touch keyboard: the way back is in its own units.
+  const fan = book.closest<HTMLElement>(".sw-books");
+  const scale = (fan?.offsetWidth && fan.getBoundingClientRect().width / fan.offsetWidth) || 1;
+  book.style.translate = `${(was.x - now.x) / scale}px ${(was.y - now.y) / scale}px`;
   try {
     return measure();
   } finally {

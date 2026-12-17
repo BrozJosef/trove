@@ -1,5 +1,5 @@
-/* Trove design tokens and base components, ported from docs/design/system/tokens.css.
-   The rulebook is docs/design/system.md. Look: "Manga screentone": black ink on white paper,
+/* Trove design tokens and base components: the only source for both.
+   The guide is docs/design/system.md. Look: "Manga screentone": black ink on white paper,
    screentone dots for shade, one burst of lines for emphasis, one red for the one thing to do next.
    Feature code uses only these variables and classes: no raw colors, sizes, fonts or radii.
    The --color-* and --space-* aliases keep older components working. */
@@ -63,11 +63,8 @@
   --bar-inline: 36px;
   --control: 48px;
   --ease: 120ms ease;
-  /* Shade. Dots are for cast shadows; diagonal cross-hatching is for shade on spines and under ledges. */
+  /* Shade is dots, never hatching. */
   --dots: radial-gradient(circle, var(--ink) 1.3px, transparent 1.7px) 0 0 / 5px 5px;
-  --hatch:
-    repeating-linear-gradient(45deg, var(--ink) 0 1px, transparent 1px 6px),
-    repeating-linear-gradient(-45deg, var(--ink) 0 1px, transparent 1px 6px);
 
   /* Compatibility with the tokens the app already uses */
   --color-text: var(--ink);

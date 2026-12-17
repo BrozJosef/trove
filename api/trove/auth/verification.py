@@ -20,8 +20,8 @@ RESEND_SECONDS = 60
 # However many addresses ask (sign-up again, or "send a new code"), one inbox gets at most this many codes an hour.
 CODES_PER_EMAIL = 5
 CODES_PER_EMAIL_SECONDS = 3600
-# "Who are you?" as sign-up stored it: on a contested account it may be a stranger's, and program and class year
-# print on the book, so it goes with their password.
+# What Join asked, as sign-up stored it: on a contested account it may be a stranger's, and program and class year
+# print on the book, so it goes with their password. (`role` is no longer asked; it is still cleared if stored.)
 SIGNUP_ANSWERS = dict.fromkeys(("role", "affiliations", "program", "class_year", "city"), "")
 
 

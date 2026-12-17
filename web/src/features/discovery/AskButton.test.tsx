@@ -1,7 +1,8 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeAuth, signedIn, signedOut, unsure } from "../../test/fakeAuth";
+import { joinReturn } from "../auth/joinReturn";
 import { AskButton } from "./AskButton";
 
 vi.mock("../auth/AuthProvider", async (original) => ({
@@ -11,22 +12,21 @@ vi.mock("../auth/AuthProvider", async (original) => ({
 
 afterEach(cleanup);
 
-function renderButton(canCheckOut: boolean, onJoin?: () => void) {
+function renderButton(canCheckOut: boolean) {
   render(
     <MemoryRouter>
-      <AskButton bookId="b1" canCheckOut={canCheckOut} onJoin={onJoin} />
+      <AskButton bookId="b1" canCheckOut={canCheckOut} />
     </MemoryRouter>,
   );
 }
 
 describe("Ask to check out on a book that can't be checked out (unclaimed or a sample)", () => {
   it.each([
-    ["a member", signedIn, undefined],
-    ["a visitor on desktop", signedOut, undefined],
-    ["a visitor on a phone", signedOut, () => {}],
-  ])("is shown disabled to %s, with nothing to follow", (_who, signIn, onJoin) => {
+    ["a member", signedIn],
+    ["a visitor", signedOut],
+  ])("is shown disabled to %s, with nothing to follow", (_who, signIn) => {
     signIn();
-    renderButton(false, onJoin);
+    renderButton(false);
     const button = screen.getByRole("button", { name: "Ask to check out" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(screen.queryByRole("link")).toBeNull();
@@ -41,11 +41,21 @@ describe("Ask to check out on a book that can't be checked out (unclaimed or a s
   });
 });
 
+describe("Ask to check out as a visitor", () => {
+  it("opens Join with the book kept for after the code, on a phone as on desktop", () => {
+    signedOut();
+    renderButton(true);
+    const link = screen.getByRole("link", { name: "Ask to check out" });
+    expect(link.getAttribute("href")).toBe("/sign-up");
+    fireEvent.click(link);
+    expect(joinReturn()).toEqual({ kind: "checkout", bookId: "b1", title: undefined });
+  });
+});
+
 describe("Ask to check out while the account can't be checked", () => {
   it("goes to the request, which retries by itself, never to Join", () => {
     unsure();
-    const onJoin = vi.fn();
-    renderButton(true, onJoin);
+    renderButton(true);
     expect(screen.getByRole("link", { name: "Ask to check out" }).getAttribute("href")).toBe(
       "/checkouts/new/b1",
     );

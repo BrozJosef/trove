@@ -1,6 +1,8 @@
 # The Librarian's catalogue: tagging, shelves and personalization
 
-Status: approved direction, 2026-12-06 (Josef). The vocabulary and shelf rules still need his approval.
+Status: the direction Josef approved on 2026-12-06, partly built. **What exists is under "As built", near the end.** The rest is the
+plan as written then: tagging again after an edit, authors reviewing their tags, and personal ordering (section 6) are not built.
+"Today" below means before the catalogue. The live shelves are in `api/trove/discovery/`.
 
 ## Why this matters
 

@@ -20,7 +20,7 @@ import { reducedMotion } from "../../interview/librarian/pen";
 import type { BookCard } from "../BookReader";
 import { useChapterNumber } from "./chapterNumber";
 import type { WordsQuote } from "./contract";
-import { between, type Fit, fitStage, type Stack, underPanel } from "./fit";
+import { between, coveredBy, type Fit, fitAboveKeys, fitStage, type Stack, underPanel, widest } from "./fit";
 import { HERO_H, HERO_W, type HeroArrival, HeroBook, RISE_EASE } from "./HeroBook";
 import { BOOK_RATIO, leaving, type Place, standing } from "./hand";
 import { spring } from "./motion";
@@ -178,6 +178,8 @@ const LIFT = 46;
 const LIFT_CLEAR = 8;
 const PHONE_MIN_W = 110;
 const PHONE_INSET = 24;
+/** With a touch keyboard up, the least room left over the front book: 84px spectacles (32 high) and air. */
+const SPECS_ROOM = 48;
 
 type Size = { width: number; height: number };
 type PlaceName = "hello" | "typing" | "writing" | "watching";
@@ -316,7 +318,7 @@ export function WheelSearch({
   away?: boolean;
   /** A phone (below 720px): the same flow at the phone's sizes, the book's words under it, and swipes. */
   phone?: boolean;
-  /** How far a phone's on-screen keyboard covers the bottom of the window. */
+  /** How far an on-screen keyboard covers the bottom of the window. */
   keyboard?: number;
   /** The end of the search field, where the spectacles wait while another book is up. */
   fieldMark: RefObject<HTMLSpanElement | null>;
@@ -353,7 +355,8 @@ export function WheelSearch({
   }, []);
   const minW = phone ? PHONE_MIN_W : DESK_MIN_W;
   // A short window: the stack above the wheel closes up, then the books get smaller, then the line goes (fit.ts).
-  const stageFit = fitStage(base.header + size.height, phone ? PHONE_STACK : DESK_STACK, base.W, minW);
+  const designW = size.height ? widest(base.header + size.height, base.header, base.W, minW, phone) : base.W;
+  const stageFit = fitStage(base.header + size.height, phone ? PHONE_STACK : DESK_STACK, designW, minW);
   // With the question up, it is the stack: it has closed up already on a short window (its own sizes, by the
   // window's height), so the books get smaller to stand clear under it.
   const underQuestion =
@@ -367,11 +370,29 @@ export function WheelSearch({
         );
   const fit: Fit =
     underQuestion && underQuestion.W < stageFit.W ? { ...stageFit, W: underQuestion.W } : stageFit;
-  const squeeze = fit.squeeze;
+  // A touch keyboard: the books stand on its top edge, smaller, so they peek out from behind the keys as they do from
+  // under the page's bottom edge (fit.ts, "A touch keyboard"). The wheel keeps its layout and is scaled as one, so it
+  // glides there and back.
+  const covered = coveredBy(keyboard, base.header, size.height);
+  const keys =
+    covered > 0
+      ? fitAboveKeys(
+          base.header + size.height - covered,
+          base.header,
+          phone ? PHONE_STACK : DESK_STACK,
+          fit.W,
+          minW,
+          !phone,
+        )
+      : null;
+  const keysScale = keys ? keys.W / fit.W : 1;
+  const squeeze = keys?.line ? keys.squeeze : fit.squeeze;
   const geo = { ...base, W: fit.W, ...(phone ? {} : rowSize(size.height)) };
   // The same names as the desktop's, so every place below is drawn at this screen's sizes.
   const { W, header: HEADER, rowW: ROW_W, rowStep: ROW_STEP, rowX: ROW_X, ledgeUp: LEDGE_UP } = geo;
   const H2 = W * BOOK_RATIO;
+  /** How much of the front book shows over the edge it stands on. */
+  const frontH = 0.92 * H2 * keysScale;
   /** Below the stage's bottom edge, out of sight. */
   const under = useCallback(
     (place: Place): Place => ({ ...place, drop: place.drop + H2 * place.scale * 1.05 }),
@@ -512,24 +533,17 @@ export function WheelSearch({
     ? phoneHero(size, wordsHeight, !lone)
     : { ...heroLayout(size, mode === "up" ? wordsHeight : 0), wordsTop: 0 };
   const pageH = hero.page;
-  // A phone's keyboard: the wheel rises so the front book stays whole, its foot 12px above the keyboard.
-  // Measured against the layer's own bottom (iOS Safari: the layer ends above its toolbar, where the window's
-  // height does not), so the keyboard is counted only where it covers the search.
-  const viewport = typeof window !== "undefined" ? window.visualViewport : null;
-  const covered =
-    phone && keyboard > 0 && viewport
-      ? Math.max(0, HEADER + size.height - (viewport.offsetTop + viewport.height))
-      : phone
-        ? keyboard
-        : 0;
-  // Never so far that the front book's top goes under the header.
-  const lift = covered > 0 ? Math.min(covered + 12 + 0.08 * H2, Math.max(0, size.height - 0.92 * H2 - 8)) : 0;
+  // Never so far that the spectacles have no room between the header and the front book: over a very tall keyboard the
+  // books stay lower behind the keys.
+  const lift = covered > 0 ? Math.min(covered, Math.max(0, size.height - frontH - SPECS_ROOM)) : 0;
+  // In a short window the page is taller than the window (the book up top needs it): the wheel still stands on the
+  // window's edge, not out of sight on the page's.
+  const wheelUp = lift + Math.max(0, pageH - size.height);
   // With the question up and the books at their smallest, the wheel sinks below the bottom edge rather than meet the
   // panel (fit.ts, last step), but never out of sight: the front book's top still shows.
-  // The books stand on the page's bottom, which on a short window can be below the window's.
-  const frontTop = HEADER + pageH - lift - 0.92 * H2;
+  const frontTop = HEADER + size.height - lift - frontH;
   const { sink, lift: choiceLift } =
-    questionBottom === null || lift > 0
+    questionBottom === null || covered > 0
       ? { sink: 0, lift: LIFT }
       : underPanel(frontTop, questionBottom, HEADER + size.height, {
           gap: QUESTION_GAP,
@@ -537,12 +551,16 @@ export function WheelSearch({
           lift: LIFT,
           clear: LIFT_CLEAR,
         });
-  const unit = W / 300;
+  const unit = (W * keysScale) / 300;
   // Just above the front book of the wheel, lifted or not.
-  const overWheel = HEADER + size.height - lift - 0.92 * H2 - 74 * unit;
-  // A tall keyboard can lift the wheel almost to the header: the spectacles then shrink to the room between the
-  // two rather than sit on the search field or the book (QC 2026-12-07, 9ad8b08 must-fix 7).
-  const bookTop = HEADER + size.height - lift - 0.92 * H2;
+  const overWheel = HEADER + size.height - lift - frontH - 74 * unit;
+  const bookTop = HEADER + size.height - lift - frontH;
+  // Over a keyboard, with the line gone, the spectacles stand midway between the header and the books, and are never
+  // more than about a third of that height, so they touch neither (QC 2026-12-07, must-fix 7; Josef 2026-12-16).
+  const room = bookTop - HEADER;
+  const keysW = Math.min(phone ? 104 : 120, (room * 0.36 * 106) / 40);
+  const keysAt = { y: HEADER + (room - (keysW * 40) / 106) / 2, w: keysW };
+  const midway = keys !== null && !keys.line;
   // A point spot's y is the glyph's top; the glyph is 106 x 40.
   const above = (w: number, y: number) => {
     const fit = Math.min(w, Math.max(48, ((bookTop - HEADER - 8) * 106) / 40));
@@ -556,21 +574,20 @@ export function WheelSearch({
   };
   const places = phone
     ? {
-        // With the keyboard up the wheel lifts toward the hello place: the spectacles keep above it (QC 2026-12-07,
-        // 9ad8b08 must-fix 7).
         hello: {
           kind: "point",
           x: size.width / 2,
-          ...(lift
-            ? above(between(110, 84, squeeze), Math.min(between(150, 64, squeeze), overWheel))
-            : { y: between(150, 64, squeeze), w: between(110, 84, squeeze) }),
+          ...(midway ? keysAt : { y: between(150, 64, squeeze), w: between(110, 84, squeeze) }),
         } as Spot,
-        typing: { kind: "point", x: typingAt(lean.current, 84), ...above(84, overWheel) } as Spot,
+        typing: {
+          kind: "point",
+          x: typingAt(lean.current, 84),
+          ...(midway ? keysAt : above(84, overWheel)),
+        } as Spot,
         writing: {
           kind: "point",
           x: size.width / 2,
-          y: between(170, 72, squeeze),
-          w: between(120, 90, squeeze),
+          ...(midway ? keysAt : { y: between(170, 72, squeeze), w: between(120, 90, squeeze) }),
         } as Spot,
         watching: { kind: "point", x: size.width / 2, y: PHONE_WATCH_TOP, w: PHONE_WATCH_W } as Spot,
       }
@@ -578,15 +595,17 @@ export function WheelSearch({
         hello: {
           kind: "point",
           x: size.width / 2,
-          y: between(228, 92, squeeze),
-          w: between(150, 110, squeeze),
+          ...(midway ? keysAt : { y: between(228, 92, squeeze), w: between(150, 110, squeeze) }),
         } as Spot,
-        typing: { kind: "point", x: typingAt(lean.current, 120), ...above(120, overWheel) } as Spot,
+        typing: {
+          kind: "point",
+          x: typingAt(lean.current, 120),
+          ...(midway ? keysAt : above(120, overWheel)),
+        } as Spot,
         writing: {
           kind: "point",
           x: size.width / 2,
-          y: between(250, 96, squeeze),
-          w: between(170, 120, squeeze),
+          ...(midway ? keysAt : { y: between(250, 96, squeeze), w: between(170, 120, squeeze) }),
         } as Spot,
         watching: { kind: "point", x: size.width / 2, y: 168, w: 110 } as Spot,
       };
@@ -789,7 +808,7 @@ export function WheelSearch({
       if (scene.current !== "opening") return;
       scene.current = "hello";
       // Up from behind the middle book.
-      go("hello", { kind: "pop", edge: HEADER + size.height - lift - 0.92 * H2 });
+      go("hello", { kind: "pop", edge: bookTop });
       play("hello", "listen");
       at(200, () => setHello("on"));
     });
@@ -801,7 +820,7 @@ export function WheelSearch({
   useEffect(() => {
     if (scene.current === "hello") go("hello");
     else if (scene.current === "typing") go("typing");
-  }, [Math.round(lift)]);
+  }, [Math.round(bookTop), midway]);
 
   // The Librarian went away or came back while the member was at the wheel: the spectacles doze, or wake.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the Librarian's state changes
@@ -1182,9 +1201,10 @@ export function WheelSearch({
       });
     });
     setLooks(look);
-    go({ kind: "point", x: size.width * 0.3, y: HEADER + size.height * 0.72, w: 120 });
+    const floorY = HEADER + (size.height - covered) * 0.72;
+    go({ kind: "point", x: size.width * 0.3, y: floorY, w: 120 });
     play("away");
-    at(AWAY_MS / 2, () => go({ kind: "point", x: size.width * 0.7, y: HEADER + size.height * 0.72, w: 120 }));
+    at(AWAY_MS / 2, () => go({ kind: "point", x: size.width * 0.7, y: floorY, w: 120 }));
     at(AWAY_MS, () => {
       go("hello");
       play("listen");
@@ -1656,7 +1676,7 @@ export function WheelSearch({
         {mode === "up" && !lone && <div className="sw-ledge" style={{ bottom: `${LEDGE_UP - 16}px` }} />}
         {hello !== "off" && (
           // The lifted wheel takes the hello line's place: the field's own prompt asks instead.
-          <p className="sw-say" data-out={hello === "out" || lift > 0 || !fit.line || undefined}>
+          <p className="sw-say" data-out={hello === "out" || midway || !fit.line || undefined}>
             What are you trying to figure out?
           </p>
         )}
@@ -1699,7 +1719,11 @@ export function WheelSearch({
           // The lift is the wheel's alone: with a book up, the row stays on its ledge under the keyboard rather than
           // riding over the book's words (QC 2026-12-07, iOS).
           // Nor does a wheel that has dropped away (nothing found) come back up between the chips and the keyboard.
-          style={lift && mode === "wheel" ? { transform: `translateY(${-lift}px)` } : undefined}
+          style={
+            wheelUp && mode === "wheel"
+              ? { transform: `translateY(${-wheelUp}px) scale(${keysScale})` }
+              : undefined
+          }
         >
           <Stage
             books={staged}

@@ -1,5 +1,8 @@
 # The Librarian: feature spec for a rebuild
 
+> **Reference, not Trove's plan.** This describes the Librarian of another app, Overdue. Trove took only how the red
+> marks are drawn and timed (`web/src/features/interview/librarian/`), and the code points here for those parts.
+
 This document describes the Librarian from Overdue (iOS) so it can be rebuilt in another product, such as a web app, by someone who has never seen it. It covers what the Librarian is, why it exists, how it looks, how it behaves and how its AI is set up. It leaves out the Swift implementation. Sizes are in points, so on the web treat 1 pt as 1 CSS px. Timings are in seconds.
 
 It is written from Overdue's current decisions as of 2026-11-19. Anything Overdue tried and dropped is listed in §13, so you don't rebuild it by accident.

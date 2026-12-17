@@ -103,7 +103,14 @@ export function finishJoin(joining: boolean): Landing {
 // What's typed into a join form, kept in this tab while the visitor reads the Terms of Use or the Privacy Policy and
 // comes back (board LegalLinks, approved by Josef 2026-12-08). Never the password.
 const JOIN_DRAFT_KEY = "trove_join_draft";
-export type JoinDraft = { firstName: string; lastName: string; email: string };
+export type JoinDraft = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  /** "At CWRU": Student and/or Alum, and Neither, which counts as an answer here but is never sent. */
+  affiliations: ("current_student" | "alumni")[];
+  neither: boolean;
+};
 
 export function joinDraft(): JoinDraft {
   try {
@@ -113,14 +120,24 @@ export function joinDraft(): JoinDraft {
         firstName: String(kept.firstName ?? ""),
         lastName: String(kept.lastName ?? ""),
         email: String(kept.email ?? ""),
+        affiliations: Array.isArray(kept.affiliations)
+          ? (["current_student", "alumni"] as const).filter((one) => kept.affiliations.includes(one))
+          : [],
+        neither: kept.neither === true,
       };
   } catch {
     // Unreadable: start empty.
   }
-  return { firstName: "", lastName: "", email: "" };
+  return { firstName: "", lastName: "", email: "", affiliations: [], neither: false };
 }
 
 export function keepJoinDraft(draft: JoinDraft | null): void {
-  const empty = !draft || (!draft.firstName && !draft.lastName && !draft.email);
+  const empty =
+    !draft ||
+    (!draft.firstName &&
+      !draft.lastName &&
+      !draft.email &&
+      draft.affiliations.length === 0 &&
+      !draft.neither);
   write(JOIN_DRAFT_KEY, empty ? null : JSON.stringify(draft));
 }

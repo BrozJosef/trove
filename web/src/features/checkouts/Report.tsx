@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../../api/client";
 import type { components } from "../../api/schema";
 import { useAuth } from "../auth/AuthProvider";
@@ -38,8 +39,24 @@ export function ReportDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const titleId = useId();
+  const box = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const done = useRef<HTMLButtonElement>(null);
+
+  // The dialog sits beside the app in the body, so everything else can go inert while it is open. Closing gives focus
+  // back to what opened it. Before the effect below, which moves focus in.
+  useEffect(() => {
+    const opener = document.activeElement;
+    const behind = [...document.body.children].filter(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement && element !== box.current && !element.inert,
+    );
+    for (const element of behind) element.inert = true;
+    return () => {
+      for (const element of behind) element.inert = false;
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, []);
 
   // Focus moves when what the dialog says changes.
   useEffect(() => {
@@ -75,8 +92,8 @@ export function ReportDialog({
   }
 
   const changed = (meeting && cancel) || (checkout.role === "author" && block);
-  return (
-    <div className="rp-scrim">
+  return createPortal(
+    <div ref={box} className="rp-scrim scrim">
       <div className="rp" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         {sent ? (
           <>
@@ -168,7 +185,8 @@ export function ReportDialog({
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -231,6 +249,8 @@ export function MoreMenu({ items }: { items: MoreItem[] }) {
               data-rule={item.rule || undefined}
               onClick={() => {
                 setOpen(false);
+                // The item is about to go: focus waits on ••• for whatever opens, to come back to.
+                button.current?.focus();
                 item.onSelect();
               }}
             >

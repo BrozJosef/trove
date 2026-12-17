@@ -45,26 +45,7 @@
 .member-context .choice input[type="checkbox"]:checked {
   background-size: 14px;
 }
-/* Founder before a place is ticked: the system's dimmed control (--ink-3 line, sunk paper, --ink-2), still
-   focusable. It comes back to full ink over 120ms when a place is ticked. */
-.member-context .choice {
-  transition:
-    border-color 120ms ease,
-    background-color 120ms ease,
-    color 120ms ease;
-}
-.member-context .choice[data-off] {
-  border-color: var(--ink-3);
-  background: var(--paper-sunk);
-  color: var(--ink-2);
-  cursor: not-allowed;
-}
-.member-context .choice[data-off] input {
-  border-color: var(--ink-3);
-  cursor: not-allowed;
-}
 @media (prefers-reduced-motion: reduce) {
-  .member-context .choice,
   .member-context .choice input {
     transition: none;
   }

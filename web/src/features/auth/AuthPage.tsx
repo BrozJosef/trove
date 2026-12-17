@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { type Location, useLocation, useNavigate } from "react-router-dom";
+import { Link, type Location, useLocation, useNavigate } from "react-router-dom";
 import { authFormProblem } from "../../api/errors";
 import { PageLoading } from "../../ui/Loading";
 import { TextField } from "../../ui/TextField";
@@ -7,6 +7,7 @@ import { usePageTitle } from "../../ui/usePageTitle";
 import { JoinAgreement } from "../legal/LegalLinks";
 import { AuthLayout, AuthMessage, AuthSubmit, keepJoiningName, PasswordField, QuietLink } from "./AuthLayout";
 import { NeedsVerification, useAuth } from "./AuthProvider";
+import { CwruChoice, type JoinAffiliation } from "./CwruChoice";
 import {
   forgetJoin,
   joinDraft,
@@ -35,12 +36,17 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [firstName, setFirstName] = useState(draft?.firstName ?? "");
   const [lastName, setLastName] = useState(draft?.lastName ?? "");
   const [email, setEmail] = useState(draft?.email ?? "");
+  const [affiliations, setAffiliations] = useState<JoinAffiliation[]>(draft?.affiliations ?? []);
+  // "Neither" is an answer, but for now it is the end of the form: only CWRU students and alumni can join (trove.md §9.2).
+  const [neither, setNeither] = useState(draft?.neither ?? false);
+  // Create account with no choice made: said under the chips, until one is ticked.
+  const [choose, setChoose] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (signingUp) keepJoinDraft({ firstName, lastName, email });
-  }, [signingUp, firstName, lastName, email]);
+    if (signingUp) keepJoinDraft({ firstName, lastName, email, affiliations, neither });
+  }, [signingUp, firstName, lastName, email, affiliations, neither]);
   // Only joining uses the kept return; a plain sign-in never lands on an abandoned join's book (QC 2026-12-06).
   const joining = signingUp || Boolean(arrival?.joining);
   // A visitor who asked to check out a book: it heads the page, and they land on its request.
@@ -64,6 +70,11 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    if (signingUp && affiliations.length === 0) {
+      setChoose(true);
+      setError(null);
+      return;
+    }
     // Said here, at once and in plain words, rather than after a round trip (the button stays red throughout).
     const problem = authFormProblem({
       ...(signingUp ? { firstName, lastName } : {}),
@@ -80,7 +91,7 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
     try {
       let next = "signed-in";
       if (signingUp) {
-        next = await signUp(firstName, lastName, email, password);
+        next = await signUp(firstName, lastName, email, password, affiliations);
         keepJoinDraft(null);
       } else await signIn(email, password);
       // The confirm page keeps the name on the book: it travels in the navigation and this tab's storage, not the
@@ -126,47 +137,82 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
     >
       <form onSubmit={submit} className="auth-form">
         {signingUp && (
-          <div className="auth-names">
-            <TextField
-              label="First name"
-              value={firstName}
-              onChange={setFirstName}
-              autoComplete="given-name"
-              autoCorrect="off"
-              spellCheck={false}
-            />
-            <TextField
-              label="Last name"
-              value={lastName}
-              onChange={setLastName}
-              autoComplete="family-name"
-              autoCorrect="off"
-              spellCheck={false}
-            />
-          </div>
+          <CwruChoice
+            affiliations={affiliations}
+            neither={neither}
+            onChange={(next) => {
+              setAffiliations(next.affiliations);
+              setNeither(next.neither);
+              if (next.affiliations.length > 0) setChoose(false);
+            }}
+          />
         )}
-        <TextField label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
-        <PasswordField
-          value={password}
-          onChange={setPassword}
-          autoComplete={signingUp ? "new-password" : "current-password"}
-          hint={signingUp ? "At least 12 characters." : undefined}
-        />
-        {error && <AuthMessage>{error}</AuthMessage>}
-        <div className="auth-go">
-          <AuthSubmit busy={busy}>{signingUp ? "Create account" : "Sign in"}</AuthSubmit>
-          {signingUp && <JoinAgreement />}
-          {signingUp && requested && (
-            <QuietLink to="/sign-in" state={{ joining: true }} off={busy}>
-              I have an account · Sign in
-            </QuietLink>
-          )}
-          {!signingUp && (
-            <QuietLink to="/reset-password" state={{ email: email.trim() }} off={busy}>
-              Forgot your password?
-            </QuietLink>
+        {signingUp && choose && !neither && affiliations.length === 0 && (
+          <AuthMessage>Choose Student, Alum or Neither.</AuthMessage>
+        )}
+        {/* Always present, so a screen reader hears the line arrive. */}
+        <div aria-live="polite" className="auth-neither">
+          {signingUp && neither && (
+            <p>Only CWRU students and alumni can join, for now. You can still open any book.</p>
           )}
         </div>
+        {signingUp && neither ? (
+          <div className="auth-go">
+            <Link to="/" className="button button-primary" onClick={() => forgetJoin()}>
+              Browse the shelf
+            </Link>
+            {requested && (
+              <QuietLink to="/sign-in" state={{ joining: true }}>
+                I have an account · Sign in
+              </QuietLink>
+            )}
+          </div>
+        ) : (
+          <>
+            {signingUp && (
+              <div className="auth-names">
+                <TextField
+                  label="First name"
+                  value={firstName}
+                  onChange={setFirstName}
+                  autoComplete="given-name"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                <TextField
+                  label="Last name"
+                  value={lastName}
+                  onChange={setLastName}
+                  autoComplete="family-name"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+              </div>
+            )}
+            <TextField label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
+            <PasswordField
+              value={password}
+              onChange={setPassword}
+              autoComplete={signingUp ? "new-password" : "current-password"}
+              hint={signingUp ? "At least 12 characters." : undefined}
+            />
+            {error && <AuthMessage>{error}</AuthMessage>}
+            <div className="auth-go">
+              <AuthSubmit busy={busy}>{signingUp ? "Create account" : "Sign in"}</AuthSubmit>
+              {signingUp && <JoinAgreement />}
+              {signingUp && requested && (
+                <QuietLink to="/sign-in" state={{ joining: true }} off={busy}>
+                  I have an account · Sign in
+                </QuietLink>
+              )}
+              {!signingUp && (
+                <QuietLink to="/reset-password" state={{ email: email.trim() }} off={busy}>
+                  Forgot your password?
+                </QuietLink>
+              )}
+            </div>
+          </>
+        )}
       </form>
     </AuthLayout>
   );

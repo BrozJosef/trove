@@ -64,10 +64,22 @@ describe("Legal pages", () => {
   });
 
   it("a join form's fields are kept for coming back, never the password", () => {
-    keepJoinDraft({ firstName: "Ingrid", lastName: "Solberg", email: "ingrid@example.com" });
-    expect(joinDraft()).toEqual({ firstName: "Ingrid", lastName: "Solberg", email: "ingrid@example.com" });
+    keepJoinDraft({
+      firstName: "Ingrid",
+      lastName: "Solberg",
+      email: "ingrid@example.com",
+      affiliations: ["current_student", "alumni"],
+      neither: false,
+    });
+    expect(joinDraft()).toEqual({
+      firstName: "Ingrid",
+      lastName: "Solberg",
+      email: "ingrid@example.com",
+      affiliations: ["current_student", "alumni"],
+      neither: false,
+    });
     expect(sessionStorage.getItem("trove_join_draft")).not.toMatch(/password/);
     keepJoinDraft(null);
-    expect(joinDraft()).toEqual({ firstName: "", lastName: "", email: "" });
+    expect(joinDraft()).toEqual({ firstName: "", lastName: "", email: "", affiliations: [], neither: false });
   });
 });
