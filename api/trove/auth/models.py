@@ -36,17 +36,6 @@ Affiliation = Literal["current_student", "alumni", "not_cwru"]
 NOT_CWRU = "not_cwru"
 
 
-class SignupRequest(LoginRequest):
-    first_name: Name
-    last_name: Name
-    password: SecretStr = Field(min_length=12, max_length=128)
-
-    @field_validator("password")
-    @classmethod
-    def reject_blank_password(cls, value: SecretStr) -> SecretStr:
-        return not_blank(value)
-
-
 class NameUpdate(RequestBody):
     """Change the name on the account. Leave out a field to keep it."""
 
@@ -133,11 +122,11 @@ class TimeZoneUpdate(RequestBody):
 
 
 class MemberContextUpdate(RequestBody):
-    """How the member relates to CWRU (student, alumni, both, or not part of CWRU), plus founder status.
-    Neither limits who they can meet."""
+    """How the member relates to CWRU (student, alumni, both, or not part of CWRU). It doesn't limit who they can
+    meet. Founder is no longer asked: left out, a stored value stays."""
 
     affiliations: list[Affiliation] = Field(min_length=1, max_length=2)
-    founder: bool
+    founder: bool | None = None
 
     @field_validator("affiliations")
     @classmethod
@@ -165,6 +154,27 @@ class CwruDetailsUpdate(RequestBody):
     city: Annotated[str | None, Field(max_length=120), AfterValidator(_blank_is_none)] = None
     program: Annotated[str | None, Field(max_length=120), AfterValidator(_blank_is_none)] = None
     class_year: Annotated[int | None, Field(ge=1900, le=2100)] = None
+
+
+class WhoAreYou(CwruDetailsUpdate):
+    """What "Who are you?" asks before there's an account. Trove is for CWRU students and alumni, so there is no
+    "no" to send. A soft block: the answer is the person's own word."""
+
+    role: Literal["student", "professional"]
+    affiliation: Literal["current_student", "alumni"]
+
+
+class SignupRequest(LoginRequest):
+    first_name: Name
+    last_name: Name
+    password: SecretStr = Field(min_length=12, max_length=128)
+    # Optional so a page loaded before this shipped can still join; the interview's welcome asks them instead.
+    who: WhoAreYou | None = None
+
+    @field_validator("password")
+    @classmethod
+    def reject_blank_password(cls, value: SecretStr) -> SecretStr:
+        return not_blank(value)
 
 
 class DeleteAccountRequest(RequestBody):
@@ -205,6 +215,11 @@ class LoginResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     expires_in: int
+
+
+class VerifyResponse(LoginResponse):
+    # The password chosen at sign-up was dropped (verification.check_code), so the member sets one now.
+    needs_password: bool
 
 
 class VerifyRequest(RequestBody):

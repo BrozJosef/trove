@@ -232,6 +232,8 @@ class InterviewResponse(BaseModel):
     # because the Librarian is away (GET /status). It carries on when the member comes back and the AI is
     # back, and the same POST tries again.
     step_status: Literal["writing", "failed", "away"] | None
+    # While `step_status` or `revision_status` is `away`: why, for the plain line under the Librarian's.
+    away_reason: Literal["outage", "billing", "auth", "budget"] | None = None
     # While finishing: the title being written.
     chosen_title: str | None
     # While choosing and finishing: whether the one inside of the book is written. Open my book waits only

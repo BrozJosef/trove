@@ -40,6 +40,7 @@ def sent_codes(monkeypatch):
     monkeypatch.setattr("trove.auth.router.notify_verification_code", record)
     monkeypatch.setattr("trove.auth.verify_router.notify_verification_code", record)
     monkeypatch.setattr("trove.auth.router.notify_password_reset_code", record_reset)
+    monkeypatch.setattr("trove.auth.verify_router.notify_password_reset_code", record_reset)
     return codes
 
 
@@ -89,20 +90,20 @@ async def test_whoever_signed_up_first_loses_their_password_when_the_owner_verif
 ):
     """The other way round: the attacker signs up first with the victim's address. The victim signs up with
     their own password and enters the code from their inbox: they're signed in, and the attacker's password is
-    gone. The victim sets their own with a reset."""
+    gone. The answer says so and a reset code is already on its way, so the victim sets their own."""
     await client.post("/auth/signup", json=ATTACKER)
     await client.post("/auth/signup", json=VICTIM)
     verified = await client.post(
         "/auth/verify", json={"email": VICTIM["email"], "code": inbox(sent_codes)[-1]}
     )
     assert verified.status_code == 200
+    assert verified.json()["needs_password"] is True
     me = await client.get("/auth/me", headers={"Authorization": f"Bearer {verified.json()['access_token']}"})
     assert me.json()["email"] == VICTIM["email"] and me.json()["verified"] is True
 
     assert (await login(client, ATTACKER["password"])).status_code == 401
     assert (await login(client, VICTIM["password"])).status_code == 401
 
-    await client.post("/auth/password/forgot", json={"email": VICTIM["email"]})
     code = inbox(sent_codes, f"reset:{VICTIM['email']}")[-1]
     reset = await client.post(
         "/auth/password/reset",
@@ -120,6 +121,8 @@ async def test_the_same_person_signing_up_twice_keeps_their_password(client, dat
         "/auth/verify", json={"email": VICTIM["email"], "code": inbox(sent_codes)[-1]}
     )
     assert verified.status_code == 200
+    assert verified.json()["needs_password"] is False
+    assert inbox(sent_codes, f"reset:{VICTIM['email']}") == []
     assert (await login(client, VICTIM["password"])).status_code == 200
 
 

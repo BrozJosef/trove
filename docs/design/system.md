@@ -102,6 +102,11 @@ A sentence is never set in caps.
   shadow, **never behind running text**.
 - `.burst`: fanned lines. **Once per screen, behind the Librarian's pick only**, inside `.dark`. With `.halo` behind the feature book.
 - The book's shadow is offset dots. The shelf board is `.ledge`. There are no blur shadows anywhere.
+- **A book arrives whole** (Josef, 2026-12-16). On the shelf, a book waits for its art, then its cover, spine, lettering
+  and shadow fade in together (320ms); the recommended book does the same. After 2.5s it stands there as a paper book
+  and its art fades in when it comes.
+- A ledge runs 1px up behind the books' feet, so no light line shows between them in a zoomed browser.
+- A book opened with the pointer lies flat again once the book screen closes; only keys leave it risen.
 
 ## Components
 
@@ -268,6 +273,17 @@ so leave the art layer out (keep a place for one image under each page's content
 Patterns added after v1. Each entry: name, the task it solves, date, owner, snippet or link.
 
 - **A question beside the answer** (canvas page "Librarian search", board `SearchRefine`; 2026-12-10, Trove UI; approved by Josef 2026-12-11): when the Librarian asks while its books are already shown, the question panel unfolds from the field as before, but its choices sit in a wrapping row (36 high, 14px), and an X at the end of the question line closes it while the books stay. The X is a 40px square with the field's cross, on exactly the same centre as the field's X, so the two stack (Josef 2026-12-11). On desktop the book up top shrinks to at most 0.86 to fit between the panel (+24) and the row (−32), moving down with its words and chevrons; the row stays, and the words never come within 16px of it. On a phone the page below the field moves down by the panel's height. The spectacles sit in the question's mark while it is open and return to the note's mark on X or an answer. The panel doesn't take the focus. Esc closes the question first, then search. Built in `WheelSearch.tsx` (refine) and `QuestionPanel.tsx`.
+- **Room around search's book up top** (2026-12-15, Josef: the page was squeezed): on desktop the row's books are a
+  fifth of the stage's height wide, from 120 to 176 (were 198 in every window), 20 apart. The book and the
+  Librarian's words are centred between the threads (+40, kept whether or not there are any) and the row (−40). Under
+  840px tall the words take their compact sizes. They never touch the threads or the row: a window too short for them
+  scrolls.
+- **Search's fan opens its books** (2026-12-15, Josef): a book pressed in the fan opens with the shelf's own opening,
+  starting at its size and tilt there and straightening on the move's curve (`search/fan.ts`); closing goes back to
+  the same place and tilt. Its copy fades in and out over it (110ms), so a neighbour's overlap never jumps. The dot
+  shade is printed on the cover, the spine and the back board, so it rises and swings with them.
+- **A book coming back to search's row lands** (2026-12-15, Josef): when another book goes up, the one that was up
+  comes down from 14% of its width above its place over 520ms, slowing as it lands (`Stage.tsx`, `landing`).
 - **Covers on the boards are lettered as in the app**: each watercolour cover in its art's `coverInk` (cream on
   city, mesa and lighthouse at dusk), its name on the paint with no knockout; strata covers in ink on a white knockout.
 - **Shorter labels on a phone** (2026-12-07, Josef): where a full label would wrap or crowd its row under 720px, the
@@ -1044,6 +1060,9 @@ new: the Librarian's spectacles playing a new expression, Fetch, with no words.
 
 ### Build handoff: search for a visitor, the Librarian browses (canvas page "Librarian search", board `SearchVisitorA`; approved by Josef 2026-12-08; built 2026-12-08 in `177f8375`, `web/src/features/discovery/search/VisitorWheel.tsx`)
 
+Since 2026-12-15 a visitor with no searches left today gets this as search opens, or at the next key after their last
+answer, never after a search has started (`GET /discovery/visitor-searches`).
+
 Replaces the old Join panel ("Join Trove to search the library." in a white box). Search still needs sign-in
 (12-06). The visitor gets member search's opening, unchanged, and then a Librarian that browses while it waits.
 
@@ -1062,10 +1081,12 @@ Replaces the old Join panel ("Join Trove to search the library." in a white box)
      top 380.
 2. **The spectacles browse.** They pop up from behind the middle book, play Hello, and then drift along the wheel's
    top, reading.
-   - Desktop: 150 wide, about y 364. Phone: 100 wide, about y 470.
+   - Desktop: 150 wide. Phone: 100 wide. Midway between Join and the books' tops at every window size (Josef,
+     2026-12-15; hung from the books they stood against Join on a shorter window).
    - Every 4s they glide to the next book (900ms on `cubic-bezier(.2,.8,.2,1)`), leaning toward it (rotate ±8°), and
      play Read.
-   - The book they read lifts out of the fan (96px desktop, 64 phone; 240ms on the spring) and sinks back when they
+   - The book they read lifts out of the fan (up to 96px desktop, 64 phone, less where it would cover more than half
+     of the spectacles, or any of them on a phone; 240ms on the spring) and sinks back when they
      move on.
    - The floor recolours to that book's cover colour (the reveal's `--halo`, dots 2.1/2.5 on 7px), over 600ms.
    - The range: desktop from the second book left to the second book right of the middle, then back. Phone: only the
@@ -1258,6 +1279,9 @@ One `ErrorPage` component with a `kind`, under the site's normal header. The bac
   "Browse the shelf". The dozing spectacles (Rest) stand where the answer box was, on a dusk-blue floor: desktop
   420px wide, 200px above the bottom; phone 250px wide in a band at the top, the words under it. The draft in the
   box is kept for when the Librarian is back.
+- **Why they're away** (Daniel, 2026-12-16): under the line, here and on the full page, one smaller plain sentence
+  (14px, `--ink-2`): an outage "usually clears in a few minutes"; a key, credit or budget problem is "ours to fix".
+  No error text, codes or provider names.
 - **Search: build only the spectacles.** The one new thing is the Librarian dozing at the end of the open field
   (Rest, 40px wide, just before Esc). The search page on the board is a sketch, not a design: search stays exactly as
   built, the Librarian's note simply doesn't come, and nothing else changes. No message.

@@ -1,12 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../../../api/client";
 import type { StreamEvent } from "../../../api/stream";
 import { StreamError } from "../../../api/stream";
 import {
   ASK_AFTER_MS,
   FILLER_ASK_MS,
+  fetchWords,
   LOOKING_AFTER_MS,
   MAX_NEED,
+  MAX_THREADS,
   useLibrarianSearch,
 } from "./useLibrarianSearch";
 
@@ -109,6 +112,45 @@ describe("useLibrarianSearch", () => {
     expect(result.current.picks).toEqual([]);
   });
 
+  it("turns the wheel while the typing goes on, though each answer takes longer than a key (Josef, 2026-12-15)", async () => {
+    const words = vi.fn(
+      (need: string, _threads: string[], signal?: AbortSignal) =>
+        new Promise<{ book_ids: string[]; threads: [] }>((resolve, reject) => {
+          signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+          setTimeout(() => resolve({ book_ids: [`for ${need}`], threads: [] }), 300);
+        }),
+    );
+    const { ask } = librarian([]);
+    const { result } = renderHook(() => useLibrarianSearch({ ask, words }));
+    const seen = new Set<string>();
+    for (let end = 1; end <= 8; end++) {
+      act(() => result.current.setText("building".slice(0, end)));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(130);
+      });
+      if (result.current.matched[0]) seen.add(result.current.matched[0]);
+    }
+    expect(seen.size).toBeGreaterThan(2);
+    // One at a time, so a small server isn't asked about every key.
+    expect(words.mock.calls.length).toBeLessThan(6);
+    expect(result.current.pending).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+    expect(result.current.matched).toEqual(["for building"]);
+    expect(result.current.pending).toBe(false);
+    // Cleared with a match still on its way: it doesn't come back over the shelf.
+    act(() => result.current.setText("buildings"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    act(() => result.current.setText(""));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(result.current.matched).toEqual([]);
+  });
+
   it("ignores a word match that arrives after a newer one", async () => {
     // The first request is slow and its server doesn't notice the abort; its answer comes back last.
     const pending: ((found: { book_ids: string[]; threads: [] }) => void)[] = [];
@@ -126,8 +168,9 @@ describe("useLibrarianSearch", () => {
       await vi.advanceTimersByTimeAsync(100);
     });
     act(() => result.current.setText("night "));
+    // Stuck, the first holds the newer words back two seconds at most.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(100);
+      await vi.advanceTimersByTimeAsync(2100);
     });
     expect(result.current.matched).toEqual(["for night "]);
     await act(async () => {
@@ -423,6 +466,40 @@ describe("useLibrarianSearch", () => {
     expect(result.current.spent).toBe(true);
   });
 
+  it("opens on Join, and never starts a search, when a visitor has none left (Josef 2026-12-15)", async () => {
+    const { ask } = librarian([]);
+    const allowance = async () => ({ spent: true, retry_after: 3600 });
+    const { result } = renderHook(() => useLibrarianSearch({ ask, words: none, visitor: true, allowance }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.spent).toBe(true);
+    act(() => result.current.setText("night shifts"));
+    act(() => result.current.submit());
+    expect(result.current.phase).toBe("typing");
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("keeps a visitor's last answer up, and offers Join at the next key", async () => {
+    let spent = false;
+    const ask = vi.fn<Ask>(async (_path, _body, onEvent) => {
+      spent = true;
+      onEvent({ event: "done", data: { decision: "nothing" } });
+    });
+    const allowance = async () => ({ spent, retry_after: 3600 });
+    const { result } = renderHook(() => useLibrarianSearch({ ask, words: none, visitor: true, allowance }));
+    act(() => result.current.setText("night shifts"));
+    act(() => result.current.submit());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(result.current.phase).toBe("nothing");
+    expect(result.current.spent).toBe(false);
+    act(() => result.current.setText("night shifts in"));
+    expect(result.current.spent).toBe(true);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
   it("doesn't ask about a need shorter than three letters", async () => {
     const { ask } = librarian([]);
     const { result } = renderHook(() => useLibrarianSearch({ ask, words: none }));
@@ -696,5 +773,38 @@ describe("useLibrarianSearch", () => {
       expect(result.current.picks.map((p) => p.book_id)).toEqual(["new"]);
       expect(result.current.phase).toBe("answer");
     });
+  });
+});
+
+describe("threads and failed word matches", () => {
+  it("takes no more threads than the API accepts", async () => {
+    const words = vi.fn(none);
+    const { ask } = librarian([]);
+    const { result } = renderHook(() => useLibrarianSearch({ ask, words }));
+    for (let n = 1; n <= MAX_THREADS + 1; n++)
+      act(() => result.current.addThread({ id: `moment:${n}`, label: `${n}` }));
+    await settle();
+    expect(result.current.tokens).toHaveLength(MAX_THREADS);
+  });
+
+  it("asks again after a failed word match instead of keeping it as no results", async () => {
+    const words = vi
+      .fn(async () => ({ book_ids: ["b1"], threads: [] }))
+      .mockRejectedValueOnce(new Error("busy"));
+    const { ask } = librarian([]);
+    const { result } = renderHook(() => useLibrarianSearch({ ask, words }));
+    act(() => result.current.setText("night "));
+    await settle();
+    act(() => result.current.setText("night"));
+    act(() => result.current.setText("night "));
+    await settle();
+    expect(result.current.matched).toEqual(["b1"]);
+  });
+});
+
+describe("fetchWords", () => {
+  it("throws on an error answer", async () => {
+    vi.spyOn(api, "GET").mockResolvedValueOnce({ data: undefined, error: {} } as never);
+    await expect(fetchWords("night", [])).rejects.toThrow();
   });
 });

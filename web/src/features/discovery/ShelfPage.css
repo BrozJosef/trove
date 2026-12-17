@@ -535,7 +535,8 @@ button.book {
 .shelf-row .ledge {
   position: relative;
   z-index: 20;
-  margin: 0 calc(-1 * var(--gutter));
+  /* 1px up, behind the books' feet (ui/styles.css, .ledge-bay). */
+  margin: -1px calc(-1 * var(--gutter)) 0;
 }
 
 /* ---------- Tablet ---------- */

@@ -27,7 +27,7 @@ import { spring } from "./motion";
 import { loadCheckedExamples } from "./Prompt";
 import { QuestionPanel } from "./QuestionPanel";
 import { type Approach, Specs, type Spot } from "./Specs";
-import { Stage, type StagedBook, SWAP_OUT_MS, TRAVEL } from "./Stage";
+import { interest, Stage, type StagedBook, SWAP_OUT_MS, TRAVEL } from "./Stage";
 import type { Token, useLibrarianSearch } from "./useLibrarianSearch";
 import "./WheelSearch.css";
 import { springAt } from "./motion";
@@ -58,10 +58,11 @@ type Search = ReturnType<typeof useLibrarianSearch>;
 const W = 300;
 /** The header: the stage starts under it, and the spec's numbers are the page's. */
 const HEADER = 80;
-// The row (round 2, 2): library-size books, 20 between them from x 48, on a 16px ink ledge whose top is 28px off the
-// bottom. An eighth bigger than the lettered book, as every shelf row (ShelfScale, row A).
-const ROW_W = 198;
-const ROW_STEP = 218;
+// The row (round 2, 2): books sized by the window (`rowSize`), 20 between them from x 48, on a 16px ink ledge whose top is 28px off the
+// bottom.
+const ROW_W = 176;
+const ROW_LEAST = 120;
+const ROW_GAP = 20;
 const ROW_X = 48;
 const LEDGE_UP = 28;
 const ROW_MAX = 24;
@@ -70,7 +71,6 @@ const WORDS_W = 500;
 const GAP = 72;
 const CHEVRON = 56;
 const CHEVRON_OUT = 64;
-const FLOOR_GAP = 76;
 // The flow's timings (round 2, 1 and 5).
 const OPEN_RISE_MS = 600;
 const OPEN_APART = 40;
@@ -130,7 +130,7 @@ const DESK: Geometry = {
   W,
   header: HEADER,
   rowW: ROW_W,
-  rowStep: ROW_STEP,
+  rowStep: ROW_W + ROW_GAP,
   rowX: ROW_X,
   ledgeUp: LEDGE_UP,
   ink: 0.48,
@@ -210,8 +210,10 @@ type Up = {
   arrival: HeroArrival;
   /** Counts steps, so each new book up is a new element that turns in. */
   turn: number;
-  /** The book that was up a moment ago, back in its place at once. */
+  /** The book that was up a moment ago, held over its place in the row for a moment before it lands there. */
   back: string | null;
+  /** The book landing, or landed last (Stage, `landing`). */
+  landing?: string | null;
 };
 
 type Words = "hidden" | "mark" | "all";
@@ -227,29 +229,33 @@ const shelving = (ms: number, delay = 0): Look => ({
   delay,
 });
 
-/** A window shorter than this is a short screen: the words take their compact sizes (WheelSearch.css) and the book
- *  fits the band between the header and the row (UI Design, 2026-12-08). */
-export const SHORT_BELOW = 760;
-/** The free band on a short screen: from 24px under the header to 40px above the row's top. */
-const BAND_TOP = 24;
-// The threads' slot under the field (UI Design 2026-12-09, A): always kept, threads or not, so the book up top never
-// moves when they come or go. The book fits under it, the row stays where it was.
-const THREADS_SLOT = 44;
-const BAND_BOTTOM = 40;
+/** The row's books for a stage this tall: a fifth of its height, so the book up top has the room (Josef, 2026-12-15:
+ *  at 198 in every window they squeezed the book and the Librarian's words up into the threads). */
+export function rowSize(height: number) {
+  const rowW = Math.max(ROW_LEAST, Math.min(ROW_W, Math.round(height * 0.2)));
+  return { rowW, rowStep: rowW + ROW_GAP };
+}
 
-/** Every number of the up-top layout, for a stage this size (round 2, 2). On a short screen the book and its words
- *  are centred in the free band, and when even the compact words don't fit there (a 1024px window under about 710px, with a two-line note), the page grows
- *  past the stage and scrolls: Open never sits over the row. */
+/** The free band: from under the threads' slot (UI Design 2026-12-09, A: always kept, threads or not, so the book up
+ *  top never moves when they come or go) to a floor's width above the row's top. */
+const THREADS_FOOT = 48;
+// 40 under the threads: the tilted cover's corner rises about 8 over its top.
+const BAND_TOP = THREADS_FOOT + 40;
+const BAND_BOTTOM = 40;
+/** The book up top is never less than this tall, even beside a line or two of words. */
+const BOOK_LEAST = 220;
+
+/** Every number of the up-top layout, for a stage this size (round 2, 2). The book and its words are centred in the
+ *  free band. When the words don't fit there (a very short window), the page grows past the stage and scrolls: they
+ *  never ride up into the threads, and Open never sits over the row. */
 export function heroLayout({ width, height }: Size, wordsHeight = 0) {
-  const short = height + HEADER < SHORT_BELOW;
-  const rowH = ROW_W * BOOK_RATIO;
-  const top = BAND_TOP + THREADS_SLOT;
-  const page = short ? Math.max(height, top + wordsHeight + BAND_BOTTOM + rowH + LEDGE_UP) : height;
+  const rowH = rowSize(height).rowW * BOOK_RATIO;
+  const page = Math.max(height, BAND_TOP + Math.max(wordsHeight, BOOK_LEAST) + BAND_BOTTOM + rowH + LEDGE_UP);
   const rowTop = page - LEDGE_UP - rowH;
-  const band = rowTop - BAND_BOTTOM - top;
-  const bookH = short ? Math.min(HERO_H, band) : Math.max(220, Math.min(HERO_H, rowTop - FLOOR_GAP - top));
+  const band = rowTop - BAND_BOTTOM - BAND_TOP;
+  const bookH = Math.min(HERO_H, band);
   const bookW = (bookH * HERO_W) / HERO_H;
-  const centre = short ? top + band / 2 : rowTop - FLOOR_GAP - bookH / 2;
+  const centre = BAND_TOP + band / 2;
   let words = WORDS_W;
   const room = width - 2 * (CHEVRON + CHEVRON_OUT + 16) - (bookW + 40) - GAP;
   if (room < words) words = Math.max(340, room);
@@ -362,7 +368,7 @@ export function WheelSearch({
   const fit: Fit =
     underQuestion && underQuestion.W < stageFit.W ? { ...stageFit, W: underQuestion.W } : stageFit;
   const squeeze = fit.squeeze;
-  const geo = { ...base, W: fit.W };
+  const geo = { ...base, W: fit.W, ...(phone ? {} : rowSize(size.height)) };
   // The same names as the desktop's, so every place below is drawn at this screen's sizes.
   const { W, header: HEADER, rowW: ROW_W, rowStep: ROW_STEP, rowX: ROW_X, ledgeUp: LEDGE_UP } = geo;
   const H2 = W * BOOK_RATIO;
@@ -1265,8 +1271,8 @@ export function WheelSearch({
       go({ kind: "mark", mark: fieldMark });
       play(dozing.current ? "rest" : "listen");
     }
-    // The book that was up is back at once; after this render it is simply in its place.
-    at(40, () => setUp((now) => (now ? { ...now, back: null } : now)));
+    // The book that was up is drawn over its place, unseen; then it is set down into it.
+    at(40, () => setUp((now) => (now ? { ...now, back: null, landing: now.back } : now)));
   }, [upId]);
 
   // Holding a chevron or an arrow key steps once per 300ms.
@@ -1328,7 +1334,14 @@ export function WheelSearch({
         hidden: isUp && !rising,
         // Chosen from the row (a click, a step), it slides up out of the row and dissolves as the 3D book turns in.
         fadeUp: isUp && up.arrival.kind === "side",
-        instant: up.back === card.id || (isUp && up.landed),
+        instant: isUp && up.landed,
+        landing: isUp
+          ? undefined
+          : up.back === card.id
+            ? ("from" as const)
+            : up.landing === card.id
+              ? ("to" as const)
+              : undefined,
         shift: rising ? 0 : "row",
         shiftMs: phone && !dragging ? 260 : 0,
       };
@@ -1511,9 +1524,8 @@ export function WheelSearch({
     return () => observer.disconnect();
   }, [upId, up?.turn]);
 
-  // The words' middle, beside the book's; at a short window (1024×768) a tall column would ride up onto the header's
-  // edge, so its top keeps 24px under it (Quality 2026-12-08).
-  const wordsAt = phone ? hero.wordsTop : Math.max(hero.centre, 24 + wordsHeight / 2);
+  // The words' middle, beside the book's: the layout keeps them clear of the threads and the row.
+  const wordsAt = phone ? hero.wordsTop : hero.centre;
 
   // ---------- The words beside the book ----------
   /** The Librarian's line over a book up top, or null. The best pick has its why. A near pick has the heading that owns
@@ -1694,8 +1706,12 @@ export function WheelSearch({
             width={W}
             label="Books"
             exitOf={exitOf}
-            onOpen={(card) => {
-              if (mode !== "up" || !up || dragged.current) return;
+            onInterest={interest}
+            onOpen={(card, element) => {
+              if (dragged.current) return;
+              // In the fan a book opens from where it stands, tilt and all (Josef, 2026-12-15).
+              if (mode === "wheel") onOpen(card, element);
+              if (mode !== "up" || !up) return;
               const index = up.row.findIndex((other) => other.id === card.id);
               if (index >= 0) show(index);
             }}

@@ -1,8 +1,13 @@
+import { useEffect, useRef, useState } from "react";
 import { ArtImage } from "../../ui/art/ArtImage";
 import { artFor, coverInk } from "../../ui/art/bookArt";
 import { CoverTitle } from "../../ui/CoverTitle";
 import { BookRibbon } from "./BookmarkButton";
 import { useBookmarked } from "./bookmarks";
+
+/** A shelf book waits this long for its art to show whole (ui/styles.css, "A book arrives whole"); on a connection
+ *  slower than that it stands there as a paper book, and its art fades in when it comes. */
+const WAIT_MS = 2500;
 
 export function BookObject({
   id,
@@ -38,9 +43,19 @@ export function BookObject({
 }) {
   const art = artFor(id, design);
   const bookmarked = useBookmarked(id);
+  const front = useRef<HTMLSpanElement>(null);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const pending = () => front.current?.querySelector("[data-pending]");
+    if (!pending()) return;
+    const timer = setTimeout(() => {
+      if (pending()) setLate(true);
+    }, WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
   const small = shelf && size !== "lg" && art.shelfCover !== art.cover;
   const cover = (
-    <span className="book-cover" style={coverInk(art)}>
+    <span ref={front} className="book-cover" style={coverInk(art)}>
       <ArtImage
         className="book-art"
         src={art.cover}
@@ -86,7 +101,7 @@ export function BookObject({
   );
   if (!onOpen) {
     return (
-      <div className={className} aria-hidden="true">
+      <div className={className} data-late={late || undefined} aria-hidden="true">
         {body}
       </div>
     );
@@ -96,6 +111,7 @@ export function BookObject({
       type="button"
       className={className}
       data-out={out || undefined}
+      data-late={late || undefined}
       aria-label={`${book.title}, by ${book.authorName}${bookmarked ? ", on your wishlist" : ""}`}
       onClick={(event) => onOpen(event.currentTarget)}
       onPointerEnter={onInterest}

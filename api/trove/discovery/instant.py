@@ -15,6 +15,7 @@ import re
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import lru_cache
 from itertools import pairwise
 
 from trove.books.service import chapter_text
@@ -156,6 +157,8 @@ def words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", fold(text).replace("'", "").replace("\u2019", ""))
 
 
+# Kept: every key typed stems and compares the same few thousand words of the shelf again.
+@lru_cache(maxsize=50_000)
 def stem(word: str) -> str:
     """A light English stemmer: enough that "forecasting", "forecasts" and "forecast" meet, and "used" and
     "uses" too. Both sides of a search go through it, so stems need only agree, not be words."""
@@ -190,11 +193,16 @@ def stem(word: str) -> str:
 def terms(text: str) -> list[str]:
     """The stems of a text's words, plus each pair of neighbours joined ("pre med" also gives "premed"), plus
     the one word a known phrase stands for ("medical device" also gives "medtech")."""
+    return list(_terms(text))
+
+
+@lru_cache(maxsize=20_000)
+def _terms(text: str) -> tuple[str, ...]:
     split = words(text)
     stems = [stem(w) for w in split]
     joined = [stem(a + b) for a, b in pairwise(split) if len(a) <= 4 or len(b) <= 4]
     phrased = [stem(_PHRASES[pair]) for pair in pairwise(split) if pair in _PHRASES]
-    return stems + joined + phrased
+    return tuple(stems + joined + phrased)
 
 
 def _phrased(typed: list[str]) -> list[str]:
@@ -313,6 +321,9 @@ class Index:
         frequency = Counter(term for c in self.chapters for term in c.weights)
         self.idf = {term: math.log(1 + (count - n + 0.5) / (n + 0.5)) for term, n in frequency.items()}
         self.vocabulary = set(self.idf) | set().union(*_SYNONYM_GROUPS)
+        self._by_letter: dict[str, list[str]] = {}
+        for known in self.vocabulary:
+            self._by_letter.setdefault(known[0], []).append(known)
 
     def _alternatives(self, term: str) -> dict[str, float]:
         """What one query term may match, with how much each counts."""
@@ -325,9 +336,7 @@ class Index:
                     found.setdefault(other, 1.0)
         if term not in self.vocabulary and len(term) >= SHORT_TYPO and not term.isdigit():
             limit = 1 if len(term) < 8 else 2
-            for known in self.vocabulary:
-                if known[0] != term[0]:
-                    continue
+            for known in self._by_letter.get(term[0], []):
                 if len(term) == SHORT_TYPO:
                     if _short_typo(term, known):
                         found.setdefault(known, TYPO_WEIGHT)
@@ -344,7 +353,7 @@ class Index:
         """What an unfinished word may match: the word itself as typed, with its forms and synonyms, and every
         known term it is the start of, or that it has just run past (a stem with an ending begun)."""
         found = self._alternatives(stem(partial)) if stem(partial) in self.vocabulary else {}
-        for known in self.vocabulary:
+        for known in self._by_letter.get(partial[0], []):
             if known.startswith(partial) or (
                 len(known) >= 3 and partial.startswith(known) and len(partial) - len(known) <= PREFIX_OVERRUN
             ):
@@ -400,7 +409,11 @@ class Index:
         for chapter in self.chapters:
             total, covered = 0.0, 0.0
             for term, alts in options.items():
-                best = max(weight * self._score(chapter, alt) for alt, weight in alts.items())
+                # Only what the chapter has: an unfinished word may stand for hundreds of terms.
+                best = max(
+                    (alts[alt] * self._score(chapter, alt) for alt in alts.keys() & chapter.weights.keys()),
+                    default=0.0,
+                )
                 if best:
                     total += best
                     if term in asked:

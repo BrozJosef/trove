@@ -27,6 +27,17 @@ describe("ArtImage", () => {
     expect(image(container).dataset.pending).toBeUndefined();
   });
 
+  it("waits for a smaller copy even when the full picture has been seen", () => {
+    const full = render(<ArtImage className="book-art" src="/d.webp" />);
+    fireEvent.load(image(full.container));
+    const { container } = render(
+      <ArtImage className="book-art" src="/d.webp" srcSet="/d-shelf.webp 352w, /d.webp 472w" />,
+    );
+    expect(image(container).dataset.pending).toBe("true");
+    fireEvent.load(image(container));
+    expect(image(container).dataset.pending).toBeUndefined();
+  });
+
   it("doesn't hide one that failed, so it can't hold anything back", () => {
     const { container } = render(<ArtImage className="book-art" src="/missing.webp" />);
     fireEvent.error(image(container));

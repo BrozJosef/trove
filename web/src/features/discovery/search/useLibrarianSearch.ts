@@ -31,11 +31,15 @@ export const FILLER_ASK_MS = 2000;
 export const LOOKING_AFTER_MS = 900;
 /** The word match runs on every key, but waits this long so a burst of keys sends one request. */
 const WORDS_AFTER_MS = 40;
+/** How long a word match may hold up the one for newer words. */
+const MATCH_LANE_MS = 2000;
 /** The Librarian is asked only about a need at least this long. */
 const MIN_NEED = 3;
 /** The longest need the API takes (`LibrarianRequest.need`, and `/discovery/words`'s `q`): the field stops there, and
  * a longer one pasted in is cut to it rather than refused. */
 export const MAX_NEED = 300;
+/** The most threads the API takes (`LibrarianRequest.threads`, and `/discovery/words`'s `thread`). */
+export const MAX_THREADS = 4;
 /** Past the hour's Librarian calls with no Retry-After: rest this long before asking again. */
 const REST_MS = 60_000;
 
@@ -120,6 +124,13 @@ const CLEARED: Partial<SearchState> = {
   looking: false,
 };
 
+/** Whether a visitor's searches for the day are spent, and for how many seconds more. */
+export type Allowance = { spent: boolean; retry_after?: number | null };
+export async function fetchAllowance(): Promise<Allowance | null> {
+  const { data } = await api.GET("/discovery/visitor-searches");
+  return data ?? null;
+}
+
 export async function fetchWords(
   need: string,
   threads: string[],
@@ -129,7 +140,9 @@ export async function fetchWords(
     params: { query: { q: need.slice(0, MAX_NEED), thread: threads } },
     signal,
   });
-  return data ?? { book_ids: [], threads: [] };
+  // Thrown, not an empty match: an empty one would be cached as "no results" for the rest of the session.
+  if (!data) throw new Error("The word match failed.");
+  return data;
 }
 
 /** The word match's cache key: what's typed, folded, and the chosen threads. */
@@ -178,6 +191,7 @@ export function useLibrarianSearch({
   words = fetchWords,
   askAfter = ASK_AFTER_MS,
   visitor = false,
+  allowance = fetchAllowance,
 }: {
   ask?: typeof postEvents;
   words?: typeof fetchWords;
@@ -185,12 +199,21 @@ export function useLibrarianSearch({
   askAfter?: number;
   /** Signed out: a 429 means the day's searches are spent (`spent`), not a Librarian resting. */
   visitor?: boolean;
+  allowance?: typeof fetchAllowance;
 } = {}) {
   const [text, setTextState] = useState("");
   const [tokens, setTokens] = useState<Token[]>([]);
   const [state, setState] = useState<SearchState>(START);
   const asking = useRef<AbortController | null>(null);
+  /** The word match on its way, and the newest words waiting for it to land. One at a time, and never cancelled for a
+   * key: cancelling left the wheel still until typing stopped, since over the network an answer takes longer than the
+   * time between two keys, and letting every key's run at once only made a small server answer them all late (Josef,
+   * 2026-12-15). Each one that lands turns the wheel, and the next asks about what is typed by then. */
   const matching = useRef<AbortController | null>(null);
+  const waiting = useRef<(() => void) | null>(null);
+  const matchNumber = useRef(0);
+  const matchShown = useRef(0);
+  const matchChips = useRef("");
   const askTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const lookTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const wordsTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -209,21 +232,53 @@ export function useLibrarianSearch({
     asking.current = null;
   }, []);
 
+  const dropMatches = useCallback(() => {
+    matching.current?.abort();
+    matching.current = null;
+    waiting.current = null;
+    // One already past its wait (MATCH_LANE_MS) can still land: it is older than this, so it shows nothing.
+    matchShown.current = ++matchNumber.current;
+  }, []);
+
   useEffect(
     () => () => {
       stop();
       clearTimeout(wordsTimer.current);
       clearTimeout(restTimer.current);
-      matching.current?.abort();
+      dropMatches();
     },
-    [stop],
+    [stop, dropMatches],
   );
+
+  // A visitor hears they have no searches left as search opens, or at the next key after their last answer, never by a
+  // search that starts and then turns into Join (Josef, 2026-12-15). Asked as the page loads and after each answer,
+  // so it's known before it's needed.
+  const empty = useRef(true);
+  empty.current = !text.trim() && !tokens.length;
+  const check = useCallback(() => {
+    if (!visitor) return;
+    allowance()
+      .then((now) => {
+        if (!now?.spent) return;
+        restUntil.current = Date.now() + (now.retry_after ? now.retry_after * 1000 : REST_MS);
+        if (empty.current) setState((was) => ({ ...was, spent: true }));
+      })
+      // Not known: the search itself still answers 429.
+      .catch(() => {});
+  }, [allowance, visitor]);
+  useEffect(check, [check]);
 
   const runAsk = useCallback(
     (need: string, kept: Token[]) => {
       stop();
       askedFor.current = null;
-      if (need.trim().length < MIN_NEED || Date.now() < restUntil.current) {
+      // The answer to the Librarian's own question is free, so it is asked even after the last search.
+      const limited = Date.now() < restUntil.current && !(visitor && lastAnswer(kept));
+      if (limited && visitor) {
+        setState((now) => ({ ...now, ...CLEARED, phase: "typing", spent: true }));
+        return;
+      }
+      if (need.trim().length < MIN_NEED || limited) {
         setState((now) => ({ ...now, ...CLEARED, phase: "typing" }));
         return;
       }
@@ -265,6 +320,7 @@ export function useLibrarianSearch({
             clearTimeout(lookTimer.current);
             // A call that failed is worth asking again, even about the same words.
             if (message.data.failed) askedFor.current = null;
+            else check();
             // The decision as it turned out. Picks already shown stay, since each was checked on arrival.
             setState((now) => {
               const settled = { ...now, looking: false };
@@ -305,59 +361,84 @@ export function useLibrarianSearch({
             setState((now) => (now.phase === "reading" ? { ...now, looking: false, phase: "away" } : now));
         });
     },
-    [ask, stop, visitor],
+    [ask, stop, visitor, check],
   );
 
   const match = useCallback(
     (need: string, kept: Token[]) => {
       clearTimeout(wordsTimer.current);
-      matching.current?.abort();
       const threads = threadIds(kept);
+      const chips = threads.join(",");
+      // Matches for other threads, or for words since cleared, are about something else: they go.
+      if (chips !== matchChips.current) dropMatches();
+      matchChips.current = chips;
       if (!need.trim() && !threads.length) {
+        dropMatches();
         setState((now) => ({ ...now, matched: [], threads: [], quotes: {}, open: false, pending: false }));
         return;
       }
+      const number = ++matchNumber.current;
       // A last word with no space after it is still being typed, and the API matches it as the start of a word; a
       // last word too common to search on ("learning ", "how to ") asks for nothing yet. Either way the API says the
       // query is open, and if it finds nothing the wheel keeps the last books it had rather than emptying at a key.
       // Only a finished query that matches nothing empties it (QC 2026-12-07).
-      const show = (found: WordsResponse) =>
+      const show = (found: WordsResponse) => {
+        if (number < matchShown.current) return;
+        matchShown.current = number;
+        // An earlier key's match turns the wheel while the last one is still on its way.
+        const pending = number < matchNumber.current;
         setState((now) => {
           const open = found.open ?? !/\s$/.test(need);
           return open && !found.book_ids.length && now.matched.length
-            ? { ...now, open, pending: false }
+            ? { ...now, open, pending }
             : {
                 ...now,
                 matched: found.book_ids,
                 threads: found.threads,
                 quotes: found.quotes ?? {},
                 open,
-                pending: false,
+                pending,
               };
         });
+      };
       const key = wordsKey(need, kept);
-      const remember = show;
       const known = cache.current.get(key);
       if (known) {
-        remember(known);
+        waiting.current = null;
+        show(known);
         return;
       }
       setState((now) => (now.pending ? now : { ...now, pending: true }));
-      wordsTimer.current = setTimeout(() => {
+      const run = () => {
         const controller = new AbortController();
         matching.current = controller;
+        const next = () => {
+          if (matching.current !== controller) return;
+          matching.current = null;
+          const newest = waiting.current;
+          waiting.current = null;
+          newest?.();
+        };
+        // One stuck on the way doesn't hold the newer words back.
+        setTimeout(next, MATCH_LANE_MS);
         words(need, threads, controller.signal)
           .then((found) => {
             cache.current.set(key, found);
-            if (!controller.signal.aborted) remember(found);
+            if (!controller.signal.aborted) show(found);
           })
           // A failed match holds nothing up: the wheel keeps what it has.
           .catch(() => {
-            if (!controller.signal.aborted) setState((now) => ({ ...now, pending: false }));
-          });
+            if (!controller.signal.aborted && number === matchNumber.current)
+              setState((now) => ({ ...now, pending: false }));
+          })
+          .finally(next);
+      };
+      wordsTimer.current = setTimeout(() => {
+        if (matching.current) waiting.current = run;
+        else run();
       }, WORDS_AFTER_MS);
     },
-    [words],
+    [words, dropMatches],
   );
 
   /** Re-deal at once, and ask the Librarian once typing pauses. */
@@ -371,11 +452,13 @@ export function useLibrarianSearch({
       }
       stop();
       askedFor.current = null;
-      setState((now) => ({ ...now, ...CLEARED, phase: "typing" }));
+      const out = visitor && Date.now() < restUntil.current;
+      setState((now) => ({ ...now, ...CLEARED, phase: "typing", spent: now.spent || out }));
+      if (out) return;
       const wait = endsOnFiller(value) ? Math.max(askAfter, FILLER_ASK_MS) : askAfter;
       if (value.trim().length >= MIN_NEED) askTimer.current = setTimeout(() => runAsk(value, kept), wait);
     },
-    [match, runAsk, stop, askAfter],
+    [match, runAsk, stop, askAfter, visitor],
   );
 
   /** A key. */
@@ -393,7 +476,8 @@ export function useLibrarianSearch({
   /** A thread under the field: it joins the field as a token and narrows the books. */
   const addThread = useCallback(
     (thread: Thread) => {
-      if (tokens.some((token) => token.kind === "thread" && token.id === thread.id)) return;
+      const chosen = threadIds(tokens);
+      if (chosen.includes(thread.id) || chosen.length >= MAX_THREADS) return;
       const next: Token[] = [...tokens, { kind: "thread", id: thread.id, label: thread.label }];
       setTokens(next);
       changed(text, next);
@@ -449,13 +533,13 @@ export function useLibrarianSearch({
   const reset = useCallback(() => {
     stop();
     clearTimeout(wordsTimer.current);
-    matching.current?.abort();
+    dropMatches();
     setTextState("");
     setTokens([]);
     // The limit outlasts a fresh start.
     const limited = Date.now() < restUntil.current;
     setState({ ...START, resting: limited && !visitor, spent: limited && visitor });
-  }, [stop, visitor]);
+  }, [stop, dropMatches, visitor]);
 
   return { text, setText, submit, tokens, addThread, answer, dismissQuestion, removeToken, reset, ...state };
 }

@@ -2235,3 +2235,10 @@ so members who chose one keep the same picture. The animations session makes the
 - **Signed out, search is the member's,** with 3 finished Librarian answers a day per browser, then the visitor's
   line and Join (SearchVisitorA) for the next search. Guards on the bill: 10 a day per address, 300 across the site.
   Reverses 2026-12-06's "search needs an account". Details in smart-search.md, "Visitors".
+
+## 2026-12-16: say why the Librarian is away (Daniel)
+
+- After meeting the away line while creating a book, Daniel asked for "a short, plain explanation of what went wrong
+  in smaller text under the message (no stack traces, keys or internal details). The friendly line stays."
+  (software-factory#15). Built on the interview's two away screens: an outage clears by itself, anything else is
+  ours to fix.

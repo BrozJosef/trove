@@ -113,6 +113,16 @@ export function isAway(error: unknown): boolean {
   return Boolean(error && typeof error === "object" && "code" in error && error.code === AI_UNAVAILABLE);
 }
 
+export type AwayReason = "outage" | "billing" | "auth" | "budget";
+
+const AWAY_REASONS: readonly unknown[] = ["outage", "billing", "auth", "budget"];
+
+/** Why the Librarian is away, from an away error body; undefined for a reason this page doesn't know. */
+export function awayReason(error: unknown): AwayReason | undefined {
+  const reason = error && typeof error === "object" && "reason" in error ? error.reason : undefined;
+  return AWAY_REASONS.includes(reason) ? (reason as AwayReason) : undefined;
+}
+
 /** The last four characters of the response's request id, for "Ref. 7Q2X" on the broke page; null without one. */
 export function requestRef(response: Response | undefined): string | null {
   const id = response?.headers.get("X-Request-Id");

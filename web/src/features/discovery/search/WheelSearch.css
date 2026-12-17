@@ -61,7 +61,8 @@
   z-index: 3;
   left: 0;
   right: 0;
-  height: 16px;
+  /* 1px of it behind the books' feet, as on the shelf (ui/styles.css, .ledge-bay). */
+  height: 17px;
   background: var(--ink);
   /* It comes as the books start along it (WheelSearch, ROW_AFTER), not before them (Josef 2026-12-09). */
   animation: sw-fade 480ms ease-out 200ms both;
@@ -159,8 +160,9 @@
 }
 
 /* A short screen (UI Design, 2026-12-08): the words take compact sizes so the column (about 275px at most) fits the
-   band between the header and the row; the mark row, the byline and Open keep theirs. */
-@media (max-height: 759px) and (min-width: 720px) {
+   band between the threads and the row; the mark row, the byline and Open keep theirs. Up to 840px since 2026-12-15:
+   at the full sizes a three-line note filled the band and crowded the threads. */
+@media (max-height: 839px) and (min-width: 720px) {
   .sw-label {
     margin-bottom: 10px;
   }
@@ -190,7 +192,7 @@
     margin-top: 16px;
   }
 }
-/* Under 620px even the compact column doesn't fit the band: the page grows and the layer scrolls. */
+/* On a very short window even the compact column doesn't fit the band: the page grows and the layer scrolls. */
 .sw-layer[data-scroll] {
   overflow-y: auto;
   overscroll-behavior: contain;

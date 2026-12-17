@@ -188,7 +188,7 @@ export interface paths {
         get?: never;
         /**
          * Update My Context
-         * @description Record student, alumni or not-part-of-CWRU, and founder context. It never restricts who the member can meet.
+         * @description Record student, alumni or not-part-of-CWRU. It never restricts who the member can meet.
          */
         put: operations["update_my_context_auth_me_context_put"];
         post?: never;
@@ -252,6 +252,8 @@ export interface paths {
         /**
          * Verify
          * @description Confirm an email address with the 6-digit code we sent. Signs the member in, as POST /auth/login does.
+         *     `needs_password` means the account has no password now: a reset code has been emailed, to set one with
+         *     POST /auth/password/reset.
          */
         post: operations["verify_auth_verify_post"];
         delete?: never;
@@ -1590,8 +1592,8 @@ export interface paths {
         };
         /**
          * Search Examples
-         * @description The search prompt's examples, in order: each at most 24 characters and finding a book this member can
-         *     open. One shows every 5 seconds.
+         * @description The search prompt's examples, in order: each at most 24 characters and finding a book this reader can
+         *     open. One shows every 5 seconds. Open to visitors, like the word match.
          */
         get: operations["search_examples_discovery_examples_get"];
         put?: never;
@@ -1617,6 +1619,27 @@ export interface paths {
          *     (Josef, 2026-12-14).
          */
         get: operations["words_discovery_words_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discovery/visitor-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visitor Searches
+         * @description Whether a visitor has searches left today, so search can open on the way to join rather than start a search it
+         *     can't finish (Josef, 2026-12-15). Counts nothing. A member is never out here: theirs is an hourly limit.
+         */
+        get: operations["visitor_searches_discovery_visitor_searches_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2147,6 +2170,8 @@ export interface components {
             blurb: string | null;
             /** Step Status */
             step_status: ("writing" | "failed" | "away") | null;
+            /** Away Reason */
+            away_reason?: ("outage" | "billing" | "auth" | "budget") | null;
             /** Chosen Title */
             chosen_title: string | null;
             /** Inside Ready */
@@ -2445,14 +2470,14 @@ export interface components {
         };
         /**
          * MemberContextUpdate
-         * @description How the member relates to CWRU (student, alumni, both, or not part of CWRU), plus founder status.
-         *     Neither limits who they can meet.
+         * @description How the member relates to CWRU (student, alumni, both, or not part of CWRU). It doesn't limit who they can
+         *     meet. Founder is no longer asked: left out, a stored value stays.
          */
         MemberContextUpdate: {
             /** Affiliations */
             affiliations: ("current_student" | "alumni" | "not_cwru")[];
             /** Founder */
-            founder: boolean;
+            founder?: boolean | null;
         };
         /** Message */
         Message: {
@@ -3076,6 +3101,7 @@ export interface components {
             first_name: string;
             /** Last Name */
             last_name: string;
+            who?: components["schemas"]["WhoAreYou"] | null;
         };
         /** SkipRequest */
         SkipRequest: {
@@ -3339,6 +3365,54 @@ export interface components {
             email: string;
             /** Code */
             code: string;
+        };
+        /** VerifyResponse */
+        VerifyResponse: {
+            /** Access Token */
+            access_token: string;
+            /**
+             * Token Type
+             * @default bearer
+             * @constant
+             */
+            token_type: "bearer";
+            /** Expires In */
+            expires_in: number;
+            /** Needs Password */
+            needs_password: boolean;
+        };
+        /**
+         * VisitorSearches
+         * @description Whether a signed-out visitor's searches for the day are spent, and for how many seconds more.
+         */
+        VisitorSearches: {
+            /** Spent */
+            spent: boolean;
+            /** Retry After */
+            retry_after?: number | null;
+        };
+        /**
+         * WhoAreYou
+         * @description What "Who are you?" asks before there's an account. Trove is for CWRU students and alumni, so there is no
+         *     "no" to send. A soft block: the answer is the person's own word.
+         */
+        WhoAreYou: {
+            /** City */
+            city?: string | null;
+            /** Program */
+            program?: string | null;
+            /** Class Year */
+            class_year?: number | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "student" | "professional";
+            /**
+             * Affiliation
+             * @enum {string}
+             */
+            affiliation: "current_student" | "alumni";
         };
         /** WordsEvent */
         WordsEvent: {
@@ -3830,7 +3904,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LoginResponse"];
+                    "application/json": components["schemas"]["VerifyResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5885,6 +5959,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    visitor_searches_discovery_visitor_searches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitorSearches"];
                 };
             };
         };

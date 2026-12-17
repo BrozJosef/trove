@@ -57,10 +57,11 @@ def answer(books, title, chapter_title) -> str:
     return json.dumps({**reply, "picks": [pick], "heading": "This author has been there.", "nearby": []})
 
 
-async def test_search_is_open_to_visitors_but_its_examples_are_not(client, shelf):
+async def test_search_and_its_examples_are_open_to_visitors(client, shelf):
     # Josef, 2026-12-14: visitors search too, a few Librarian answers a day (test_visitor_search.py).
     assert (await client.get("/discovery/words", params={"q": "premed"})).status_code == 200
-    assert (await client.get("/discovery/examples")).status_code == 401
+    examples = await client.get("/discovery/examples")
+    assert examples.status_code == 200 and examples.json()["examples"][0] == "starting a nonprofit"
     assert (await client.post("/discovery/librarian", json={"need": "premed"})).status_code == 200
 
 
@@ -74,6 +75,23 @@ async def test_the_hand_follows_the_words_typed(client, shelf):
     assert nothing == {"book_ids": [], "threads": [], "near": [], "quotes": {}, "open": False}
     for typed in ("deep sea diving", "learning to "):
         assert (await client.get("/discovery/words", params={"q": typed}, headers=headers)).json()["open"]
+
+
+async def test_an_unchanged_shelf_keeps_its_index_and_no_key_waits_for_a_new_read(database, shelf):
+    first = await search.shelf(database)
+    index = first.index
+    first.read_at -= search.SHELF_SECONDS + 1
+    # Past its few seconds it still answers, while it is read again behind.
+    assert await search.shelf(database) is first
+    await search._refreshing
+    # Nothing changed: the same index, good for another few seconds.
+    assert (await search.shelf(database)).index is index
+    taken = shelf[0]["_id"]
+    await database.books.update_one({"_id": taken}, {"$set": {"status": "off_shelf"}})
+    first.read_at -= search.SHELF_SECONDS + 1
+    await search.shelf(database)
+    await search._refreshing
+    assert taken not in {book["_id"] for book in (await search.shelf(database)).books}
 
 
 async def test_nothing_typed_deals_the_shelf_without_threads(client, shelf):
@@ -113,6 +131,24 @@ async def test_threads_come_from_the_catalogue_and_narrow_the_hand(client, datab
         "/discovery/words", params={"q": "start a company", "thread": moment}, headers=headers
     )
     assert narrowed.json()["book_ids"] == [founder]
+
+
+async def test_no_thread_is_offered_past_the_most_the_api_takes(client, database, shelf, monkeypatch):
+    monkeypatch.setattr(search, "MAX_THREADS", 1)
+    await database.catalogue.insert_one(
+        {
+            "_id": "c1",
+            "book_id": book_id(shelf, "Money for Nonprofits"),
+            "moment": [{"tag": "starting-something"}],
+            "world": [{"tag": "nonprofit"}],
+            "also": [],
+        }
+    )
+    open_hand = (await client.get("/discovery/words", params={"q": "nonprofit"})).json()
+    assert len(open_hand["threads"]) == 1
+    chosen = {"q": "nonprofit", "thread": "world:nonprofit"}
+    narrowed = (await client.get("/discovery/words", params=chosen)).json()
+    assert narrowed["book_ids"] and narrowed["threads"] == []
 
 
 async def test_examples_are_short_and_each_finds_a_book(client, shelf):

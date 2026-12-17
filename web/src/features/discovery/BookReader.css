@@ -29,7 +29,9 @@
   border: 0;
   background: transparent;
   color: var(--ink);
-  overflow: hidden;
+  /* Not hidden, which still scrolls for a focus: Safari scrolled the reader to its focused control while the book was
+     low on the screen, so it flew too high and dropped back as it landed (Josef, 2026-12-15). */
+  overflow: clip;
 }
 /* Closing plays the opening backwards (BookReader.tsx, close), and nothing in it can be pressed meanwhile. */
 .book-reader[data-leave] {
@@ -844,6 +846,47 @@
 @keyframes br-spine-unfold {
   from {
     scale: 0 1;
+  }
+}
+
+/* From search's fan (search/fan.ts): the flight leans as the book does there and straightens as it comes, on the
+   move's own curve, and its copy fades in over the book, so what its neighbours covered doesn't jump in front. */
+.br-fit[data-fan="arrive"] {
+  animation:
+    br-tilt var(--open-time) both,
+    br-emerge 110ms ease-out both;
+}
+.br-fit[data-fan="leave"] {
+  animation:
+    br-tilt-plain 560ms cubic-bezier(0.8, 0, 0.7, 1) reverse both,
+    br-sink-in 110ms ease-in 450ms forwards;
+}
+@keyframes br-tilt {
+  from {
+    rotate: var(--reader-tilt, 0deg);
+    animation-timing-function: var(--fly-ease);
+  }
+  78%,
+  to {
+    rotate: 0deg;
+  }
+}
+@keyframes br-tilt-plain {
+  from {
+    rotate: var(--reader-tilt, 0deg);
+  }
+  to {
+    rotate: 0deg;
+  }
+}
+@keyframes br-emerge {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes br-sink-in {
+  to {
+    opacity: 0;
   }
 }
 

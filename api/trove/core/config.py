@@ -45,6 +45,8 @@ class Settings(BaseSettings):
 
     # Anything but a development value turns off the development-only features above.
     environment: str = "development"
+    # Timed work such as meeting reminders (main.py). The tests turn it off.
+    background_jobs: bool = True
     # Sign-up needs an emailed code (docs/trove.md §9.2). Turn off only for local work.
     verification_required: bool = True
 

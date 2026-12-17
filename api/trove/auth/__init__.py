@@ -1,6 +1,6 @@
 """Accounts and sign-in: email + password, revocable bearer sessions, and attempt limits.
 
-Also the member's settings: their student/alumni and founder context, the contact details shared
+Also the member's settings: their student/alumni context, the contact details shared
 on a yes (`contact_details_of`), the email switch, and deleting the account (other features clean
 up through `on_account_deleted`).
 

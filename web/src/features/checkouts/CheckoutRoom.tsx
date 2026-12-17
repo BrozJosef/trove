@@ -494,6 +494,7 @@ function Room({
           dock={dock}
           noBox={again}
           onSent={(message) => setThread((was) => ({ ...was, messages: [...was.messages, message] }))}
+          onRefused={() => void reload()}
           closedNote={ended === "closed" && !checkout.youReported ? "This conversation is closed." : null}
         />
       </>

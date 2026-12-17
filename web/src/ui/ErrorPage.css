@@ -147,6 +147,12 @@
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
+.err-note {
+  margin: var(--s-4) 0 0;
+  max-width: 60ch;
+  font-size: 14px;
+  color: var(--ink-2);
+}
 .err-ways {
   display: flex;
   flex-wrap: wrap;

@@ -539,6 +539,19 @@ describe("D1 shelf and reader", () => {
     ).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
   });
+  it("shows no empty library while partner shelves have books", async () => {
+    answering({
+      "/books": { books: [], next: null },
+      "/discovery/shelves": { shelves: [] },
+      "/books/partner-shelves": {
+        shelves: [{ key: "veale", title: "From the Veale Institute", books: [startingOver] }],
+      },
+    });
+    renderShelf();
+    expect(await screen.findByRole("region", { name: "From the Veale Institute" })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Recently added" })).toBeNull());
+    expect(screen.queryByText("No books on the shelf yet.")).toBeNull();
+  });
   it("refreshes an empty shelf", async () => {
     api.GET.mockResolvedValue(response({ books: [], next: null }));
     renderShelf();
@@ -719,6 +732,19 @@ describe("D1 shelf and reader", () => {
     expect(await screen.findByRole("heading", { name: startingOver.title })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: changingCourse.title, level: 1 })).toBeNull();
     expect(screen.queryByText("You both began again.")).toBeNull();
+  });
+  it("features a pick no one can check out as a book to open, while no book can be (Josef, 2026-12-14)", async () => {
+    answering({
+      "/discovery/pick": {
+        book: { ...changingCourse, unclaimed: true, can_check_out: false },
+        quote: "Soil remembers.",
+        chapter_title: null,
+      },
+    });
+    renderShelf();
+    expect(await screen.findByRole("heading", { name: changingCourse.title, level: 1 })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open the book" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ask to check out" })).toBeNull();
   });
   it("never recommends a member's own book, even when it arrives after the pick (QC 2026-12-07)", async () => {
     // Every look at /books/me waits until after the pick has come.

@@ -8,7 +8,7 @@ import { between, fitStage, type Stack } from "./fit";
 import { BOOK_RATIO, type Place } from "./hand";
 import { spring } from "./motion";
 import { type Approach, Specs, type Spot } from "./Specs";
-import { Stage, type StagedBook } from "./Stage";
+import { interest, Stage, type StagedBook } from "./Stage";
 import { sides, stepOf, WHEEL_SIZE, wheelPlace } from "./wheel";
 import "./WheelSearch.css";
 import "./VisitorWheel.css";
@@ -43,9 +43,10 @@ type Geometry = {
   W: number;
   header: number;
   ink: number;
-  /** How far the book being read lifts out of the fan; it stays `clear` under Join. Closed up, the spectacles
-   *  still rest on its top edge as the board's do (up to half their ink on it on a desktop, as at 1440x900; clear of it on a phone). */
+  /** The most the book being read lifts out of the fan: less where that would cover more than `rest` of the
+   *  spectacles' height. */
   lift: Pair;
+  rest: number;
   reach: number;
   minW: number;
   /** The line's top on the page, its type, and how many lines it takes. */
@@ -55,20 +56,21 @@ type Geometry = {
   /** Join: under the line by `joinGap`, and `joinH` tall. */
   joinGap: Pair;
   joinH: Pair;
-  /** The spectacles: this wide, at least `clear` under Join, and their top `above` the books' tops. */
+  /** The spectacles: this wide, midway between Join and the books' tops (Josef, 2026-12-15: hung from the books they
+   *  stood against Join). `clear` is the least they keep from Join, and `above` the room kept for them over the books. */
   specsW: Pair;
   clear: Pair;
   above: Pair;
 };
 // Desktop: the line at 196 in 44px type, Join 25 under it (274) and 52 high, the spectacles 150 wide about y 364 over a
-// 900 window, so 133 over the front book's top; a phone: the line's two 28px lines at 268, Join at 380, 48 high, the
-// spectacles 100 wide, 141 over it. Tightest: the line 12 under the header, Join 10 under it and the spectacles 10 under
+// 900 window; a phone: the line's two 28px lines at 268, Join at 380, 48 high, the spectacles 100 wide. Tightest: the line 12 under the header, Join 10 under it and the spectacles 10 under
 // Join. The range: two books each side of the middle, or on a phone the three in full view.
 const DESK: Geometry = {
   W: 300,
   header: 80,
   ink: 0.48,
   lift: [96, 20],
+  rest: 0.5,
   reach: 2,
   minW: 120,
   sayTop: [196, 92],
@@ -85,6 +87,7 @@ const PHONE: Geometry = {
   header: 56,
   ink: 0.4,
   lift: [64, 10],
+  rest: 0,
   reach: 1,
   minW: 110,
   sayTop: [268, 68],
@@ -97,6 +100,8 @@ const PHONE: Geometry = {
   above: [141, 37],
 };
 const LINE_HEIGHT = 1.2;
+/** The spectacles' height for their width (the glyph is 106 x 40). */
+const SPECS_RATIO = 40 / 106;
 /** Where the books' tops may rise to with the stack `squeeze` closed up (fit.ts). */
 const stackFoot = (geo: Geometry, squeeze: number) => {
   const at = (pair: Pair) => between(pair[0], pair[1], squeeze);
@@ -131,6 +136,7 @@ export function VisitorWheel({
   keyboard = 0,
   typed,
   onJoin,
+  onOpen,
 }: {
   catalog: BookCard[];
   phone?: boolean;
@@ -139,6 +145,8 @@ export function VisitorWheel({
   /** Something has been typed in the field: the browse stops. */
   typed: boolean;
   onJoin: () => void;
+  /** A book of the fan pressed: it opens from there. */
+  onOpen?: (card: BookCard, element: HTMLElement) => void;
 }) {
   const geo = phone ? PHONE : DESK;
   const layer = useRef<HTMLDivElement>(null);
@@ -198,8 +206,10 @@ export function VisitorWheel({
   }, [HEADER]);
 
   const bookTop = HEADER + size.height - 0.92 * H2;
+  const specsH = specsW * SPECS_RATIO;
+  const specsTop = (joinFoot + bookTop - specsH) / 2;
+  const lift = Math.max(0, Math.min(at(geo.lift), bookTop - specsTop - specsH * (1 - geo.rest)));
   /** Over the book `step` places along the wheel, at the browse's height. */
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `at` reads the fit's squeeze, a dependency
   const over = useCallback(
     (step: number): Spot => {
       const place = wheelPlace(step, W);
@@ -208,12 +218,11 @@ export function VisitorWheel({
       return {
         kind: "point",
         x: Math.max(12 + half, Math.min(size.width - 12 - half, x)),
-        // Never over Join: under it at least, over the books' tops instead.
-        y: Math.max(bookTop - at(geo.above), joinFoot + at(geo.clear)),
+        y: specsTop,
         w: specsW,
       };
     },
-    [W, size.width, bookTop, geo, specsW, joinFoot, fit.squeeze],
+    [W, size.width, specsTop, specsW],
   );
   const overRef = useRef(over);
   overRef.current = over;
@@ -343,7 +352,7 @@ export function VisitorWheel({
     const step = stepOf(rank, wheel.length);
     let place = wheelPlace(step, W);
     const lifted = !still && reading === step;
-    if (lifted) place = { ...place, y: place.y - at(geo.lift) };
+    if (lifted) place = { ...place, y: place.y - lift };
     const look = looks.get(book.key) ?? {};
     // Once the opening has risen, a book lifts and sinks on the spring.
     const settled = reading !== null || popped.current;
@@ -399,7 +408,7 @@ export function VisitorWheel({
           </button>
         )}
         <section className="sw-books" aria-label="Books">
-          <Stage books={staged} width={W} label="Books" />
+          <Stage books={staged} width={W} label="Books" onOpen={onOpen} onInterest={interest} />
         </section>
       </div>
     </div>

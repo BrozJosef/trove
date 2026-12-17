@@ -20,6 +20,9 @@ RESEND_SECONDS = 60
 # However many addresses ask (sign-up again, or "send a new code"), one inbox gets at most this many codes an hour.
 CODES_PER_EMAIL = 5
 CODES_PER_EMAIL_SECONDS = 3600
+# "Who are you?" as sign-up stored it: on a contested account it may be a stranger's, and program and class year
+# print on the book, so it goes with their password.
+SIGNUP_ANSWERS = dict.fromkeys(("role", "affiliations", "program", "class_year", "city"), "")
 
 
 def is_verified(user: dict) -> bool:
@@ -102,9 +105,11 @@ async def sign_up_again(
     return await resend_code(database, email, now)
 
 
-async def check_code(database: AsyncDatabase, email: str, code: str, now: datetime) -> str | None:
+async def check_code(
+    database: AsyncDatabase, email: str, code: str, now: datetime
+) -> tuple[str, bool] | None:
     """Verify the account if the code is right. Every try counts; after 5 wrong ones the code is dead
-    until a new one is sent. Returns the user's id, or None. The code is checked against the one account it
+    until a new one is sent. Returns (user_id, password_dropped), or None. The code is checked against the one account it
     was sent for (its hash is bound to that account's id). On a contested account the password set at sign-up
     is dropped: the person verifying is signed in, and sets their own password with a reset."""
     user = await database.users.find_one_and_update(
@@ -122,11 +127,12 @@ async def check_code(database: AsyncDatabase, email: str, code: str, now: dateti
         user["verification"]["code_hash"], code_digest(user["_id"], code)
     ):
         return None
-    dropped = {"password_hash": "", "contested": ""} if user.get("contested") else {"contested": ""}
+    contested = user.get("contested")
+    dropped = {"password_hash": "", "contested": "", **SIGNUP_ANSWERS} if contested else {"contested": ""}
     await database.users.update_one(
         {"_id": user["_id"]}, {"$set": {"verified": True}, "$unset": {"verification": "", **dropped}}
     )
-    return user["_id"]
+    return user["_id"], "password_hash" in dropped
 
 
 # Password resets use the same kind of code, kept apart from the sign-up one so asking for a reset
@@ -138,12 +144,24 @@ def reset_digest(user_id: str, code: str) -> str:
 
 
 async def start_password_reset(database: AsyncDatabase, email: str, now: datetime) -> tuple[str, str] | None:
-    """A reset code for an active account, unless one was sent in the last minute.
+    """A reset code for an active account, unless one was sent in the last minute or the inbox has had its
+    codes for this hour.
 
     Returns (user_id, code), or None when there is nothing to send; the caller answers the same either way.
     """
-    user = await database.users.find_one({"email": email, "is_active": True}, {"_id": 1})
+    user = await database.users.find_one(
+        {"email": email, "is_active": True}, {"_id": 1, "password_reset.sent_at": 1}
+    )
     if user is None:
+        return None
+    sent_at = (user.get("password_reset") or {}).get("sent_at")
+    if sent_at is not None and _aware(sent_at) > now - timedelta(seconds=RESEND_SECONDS):
+        return None
+    # Its own count: sign-up codes don't use up the reset ones.
+    allowed, _ = await count_attempt(
+        database, f"reset-codes:{email}", CODES_PER_EMAIL, CODES_PER_EMAIL_SECONDS
+    )
+    if not allowed:
         return None
     code, record = new_verification(user["_id"], now)
     record["code_hash"] = reset_digest(user["_id"], code)

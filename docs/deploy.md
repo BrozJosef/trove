@@ -163,6 +163,17 @@ changed, so the Blueprint setting is the next place to look. Until it says `main
 only after `daniel/g1-go-live` is fast-forwarded to `main`:
 `git push origin origin/main:refs/heads/daniel/g1-go-live`.
 
+**Two repositories.** The team works in `r6vie/senior_capstone`. trovelibrary.com deploys from `main` of
+`BrozJosef/trove`, a copy on Josef's accounts. Every few minutes `.github/workflows/sync-live.yml` there moves its
+`main` up to the team's, once CI has passed on it, and Render deploys that. So a merge into the team's `main` is a
+release (Josef, 2026-12-16).
+
+- Never commit or merge into `BrozJosef/trove` directly. If the two drift apart, the copy stops with an error until the
+  extra commits are in the team's `main` too.
+- To copy at once: `gh workflow run sync-live.yml -R BrozJosef/trove`.
+- GitHub doesn't let that job push changes to files in `.github/workflows/`. After merging one, Josef pushes by hand:
+  `git push https://github.com/BrozJosef/trove.git origin/main:main`.
+
 **Watching a deploy.** Render → the service → **Events** shows each deploy and whether it succeeded;
 **Logs** shows the build and then the running app.
 

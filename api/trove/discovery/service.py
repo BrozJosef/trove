@@ -476,13 +476,21 @@ def week_of(moment: datetime) -> str:
     return f"{year}-W{week:02d}"
 
 
-async def _still_pickable(database: AsyncDatabase, book_id: str) -> dict | None:
+async def _still_pickable(database: AsyncDatabase, book_id: str, *, stand_in: bool = False) -> dict | None:
     """The book if it can still be the pick: on the shelf, a copy free, and its author has joined (the pick leads
-    to Ask to check out; Josef, 2026-12-07). A stored pick that fails this is chosen again."""
+    to Ask to check out; Josef, 2026-12-07). A stand-in (a book no one can check out, picked while no book could
+    be) holds only while that is still so. A stored pick that fails this is chosen again."""
     book = await get_public_book(database, book_id)
-    if book is None or not can_be_checked_out(book) or await fully_checked_out(database, [book]):
+    if book is None or await fully_checked_out(database, [book]):
+        return None
+    if not can_be_checked_out(book) and (not stand_in or await _any_to_check_out(database)):
         return None
     return book
+
+
+async def _any_to_check_out(database: AsyncDatabase) -> bool:
+    """Whether the shelf holds a book that can be checked out."""
+    return bool(await random_shelf_books(database, 1, can_check_out_only=True))
 
 
 def _quote_still_there(book: dict, quote: str) -> bool:
@@ -519,10 +527,10 @@ async def _weekly_pick(
     from the shelf (never a book by `skip_author`). Returns the pick and its book."""
     stored = await database.weekly_picks.find_one({"_id": key})
     if stored is not None:
-        book = await _still_pickable(database, stored["book_id"])
+        book = await _still_pickable(database, stored["book_id"], stand_in=stored.get("stand_in", False))
         if (
             book is not None
-            and book["author_id"] != skip_author
+            and book.get("author_id") != skip_author
             and _quote_still_there(book, stored["quote"])
         ):
             pick = LibrariansPick(
@@ -530,10 +538,16 @@ async def _weekly_pick(
             )
             return pick, book
 
-    for book in await random_shelf_books(database, PICK_SAMPLE, can_check_out_only=True):
+    candidates = await random_shelf_books(database, PICK_SAMPLE, can_check_out_only=True)
+    # While no book on the shelf can be checked out (a library of only partner books), the pick is one to read
+    # instead, so the band never sits empty above books anyone can open (Josef, 2026-12-14).
+    stand_in = not candidates
+    if stand_in:
+        candidates = await random_shelf_books(database, PICK_SAMPLE)
+    for book in candidates:
         if (
-            book["author_id"] == skip_author
-            or not can_be_checked_out(book)
+            book.get("author_id") == skip_author
+            or (not stand_in and not can_be_checked_out(book))
             or not (quoted := book_quote(book))
         ):
             continue
@@ -543,6 +557,7 @@ async def _weekly_pick(
             "book_id": book["_id"],
             "quote": quote,
             "chapter_title": chapter_title,
+            "stand_in": stand_in,
             "chosen_at": now,
             "expires_at": now + WEEKLY_PICK_KEEP,
         }

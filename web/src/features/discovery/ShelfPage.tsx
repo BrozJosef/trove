@@ -242,8 +242,13 @@ export function ShelfPage() {
   const { user, loading: signingIn, unsure, retry: retryAccount } = useAuth();
   const member = Boolean(user);
   const bookmarks = useBookmarks(user?.id ?? null);
-  const partnerShelves = usePartnerShelves();
-  const themeShelves = useThemeShelves();
+  const partnerRead = usePartnerShelves();
+  const themeRead = useThemeShelves();
+  const partnerShelves = partnerRead ?? [];
+  const themeShelves = themeRead ?? [];
+  // The library is empty only when every shelf is: Recently added leaves out partner books, so it alone can be.
+  const otherBooks = partnerShelves.length > 0 || themeShelves.length > 0;
+  const libraryEmpty = partnerRead !== null && themeRead !== null && !otherBooks;
   const bookState = useBookState(member);
   // The band always recommends a real book from the library (Josef, 2026-12-07). Once the member's book is on the
   // shelf it is the Librarian's recommendation, picked against it; everyone else, visitors too, gets the library's
@@ -297,10 +302,7 @@ export function ShelfPage() {
   usePageTitle(bookId && selected?.card?.id === bookId ? selected.card.title : "Shelf");
   // Never the member's own book: it is in the block under the band. The server already gives its author the week's
   // runner-up; this holds the line if an old answer slips through.
-  const general =
-    picking && picked.pick?.book && picked.pick.book.id !== ownBookId && picked.pick.book.can_check_out
-      ? picked.pick
-      : null;
+  const general = picking && picked.pick?.book && picked.pick.book.id !== ownBookId ? picked.pick : null;
   const featured = recommendation?.book ?? general?.book ?? undefined;
   // Too many requests, with no book to feature: the hero alone says so, with one Try again for the whole page, and
   // the shelves hold no second message (QC 2026-12-06).
@@ -556,7 +558,8 @@ export function ShelfPage() {
                     : openHero(featured)
                 }
               >
-                Ask to check out
+                {/* While no book can be checked out, the pick is a partner book to read (Josef, 2026-12-14). */}
+                {featured.can_check_out ? "Ask to check out" : "Open the book"}
               </Button>
             )}
             {!featured && !quiet && promotion.action && (
@@ -577,7 +580,7 @@ export function ShelfPage() {
 
         <div className="shelves">
           {/* No empty row (and its arrows) for a shelf that couldn't load. */}
-          {(shelf.books.length > 0 || !shelf.error) && (
+          {(shelf.books.length > 0 || (!shelf.error && (shelf.busy || libraryEmpty))) && (
             <ShelfRow name="Recently added" busy={shelf.busy}>
               {shelf.books.map((book) => (
                 <BookObject
@@ -656,7 +659,7 @@ export function ShelfPage() {
                 </Button>
               </div>
             )}
-            {!shelf.busy && !shelf.error && !shelf.books.length && (
+            {!shelf.busy && !shelf.error && !shelf.books.length && libraryEmpty && (
               <div className="empty">
                 <h3>No books on the shelf yet.</h3>
                 <p>Published books will appear here.</p>

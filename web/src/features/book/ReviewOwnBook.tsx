@@ -8,6 +8,7 @@ import { reducedMotion } from "../interview/librarian/pen";
 import type { OpeningFrom } from "../interview/RevealParts";
 import { OwnBook } from "./OwnBook";
 import { DesignStudio } from "./studio/DesignStudio";
+import { useBookSaves } from "./useBookSaves";
 import "./MyBookPage.css";
 import "./ReviewOwnBook.css";
 
@@ -88,14 +89,9 @@ export function ReviewOwnBook({
     backToBrush.current = true;
     setDesigning(false);
   };
-  // Saves under way, so shelving never runs ahead of the member's last words.
-  const pending = useRef(new Set<Promise<void>>());
-  const track = (save: Promise<void>) => {
-    pending.current.add(save);
-    const done = () => pending.current.delete(save);
-    save.then(done, done);
-    return save;
-  };
+  const saves = useBookSaves();
+  const shelvingNow = useRef(false);
+  const page = useRef<HTMLDivElement>(null);
   // From the shelf's "Finish and shelve": "Put it on the shelf" comes into view, rather than waiting below the fold.
   const shelving = Boolean((useLocation().state as { shelve?: boolean } | null)?.shelve);
   const under = useRef<HTMLDivElement>(null);
@@ -114,8 +110,15 @@ export function ReviewOwnBook({
     <Button
       aria-busy={busy}
       onClick={async () => {
-        await Promise.allSettled([...pending.current]);
-        onShelve();
+        if (shelvingNow.current) return;
+        shelvingNow.current = true;
+        // Never ahead of the member's last words, nor without them.
+        const ready = await saves.readyToShelve();
+        shelvingNow.current = false;
+        if (ready) return onShelve();
+        requestAnimationFrame(() =>
+          page.current?.querySelector('[role="alert"]')?.scrollIntoView?.({ block: "nearest" }),
+        );
       }}
     >
       Put it on the shelf
@@ -124,6 +127,7 @@ export function ReviewOwnBook({
 
   return (
     <div
+      ref={page}
       className="rev-own"
       data-opening={opening || undefined}
       style={{ "--rev-k": scale } as CSSProperties}
@@ -146,7 +150,7 @@ export function ReviewOwnBook({
             setSaving(true);
             setDesignProblem(null);
             try {
-              await track(onEditBook({ design: chosen.id }));
+              await saves.wait(onEditBook({ design: chosen.id }));
               closeDesigns();
             } catch (reason) {
               setDesignProblem(reason instanceof Error ? reason.message : "That didn’t save. Try again.");
@@ -176,8 +180,9 @@ export function ReviewOwnBook({
               art={shown}
               editing={editing}
               canRemove={canRemove}
-              onEditBook={(edit) => track(onEditBook(edit))}
-              onEditChapter={(chapterId, edit) => track(onEditChapter(chapterId, edit))}
+              saves={saves}
+              onEditBook={onEditBook}
+              onEditChapter={onEditChapter}
               onRemove={async (chapterId) => {
                 await onRemove(chapterId);
               }}

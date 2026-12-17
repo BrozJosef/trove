@@ -50,7 +50,8 @@ interface AuthValue {
     email: string,
     password: string,
   ) => Promise<"verify" | "signed-in">;
-  verifyEmail: (email: string, code: string) => Promise<void>;
+  // `needsPassword`: the account has none now, and a reset code was emailed to set one.
+  verifyEmail: (email: string, code: string) => Promise<{ needsPassword: boolean }>;
   signOut: () => Promise<void>;
   // Re-reads the account, for pages that change it (settings).
   refreshUser: () => Promise<void>;
@@ -218,6 +219,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data, error } = await api.POST("/auth/verify", { body: { email, code } });
       if (!data) throw new Error(errorMessage(error));
       await loadSignedIn();
+      return { needsPassword: data.needs_password };
     },
     [loadSignedIn],
   );

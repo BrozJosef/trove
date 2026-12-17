@@ -217,8 +217,8 @@ export function AutoField({
   /** The most characters it takes; with `countFrom`, a count shows from that many on ("290 / 300"). */
   max?: number;
   countFrom?: number;
-  /** Told when a save fails and when one lands again, so the page can make room for the message. */
-  onProblem?: (problem: string | null) => void;
+  /** Told when a save fails, with a way to try it again, and when there's nothing left unsaved. */
+  onProblem?: (problem: string | null, retry: () => void) => void;
 }) {
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -227,9 +227,14 @@ export function AutoField({
   const [problem, setShownProblem] = useState<string | null>(null);
   const told = useRef(onProblem);
   told.current = onProblem;
+  const typed = useRef(value);
+  typed.current = text;
+  const failing = useRef(false);
+  const retry = useRef(() => {});
   const setProblem = (next: string | null) => {
+    failing.current = next !== null;
     setShownProblem(next);
-    told.current?.(next);
+    told.current?.(next, () => retry.current());
   };
   const saved = useRef(value);
   const focused = useRef(false);
@@ -250,7 +255,12 @@ export function AutoField({
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     const trimmed = now.trim();
-    if (!trimmed || trimmed === saved.current.trim()) return;
+    if (!trimmed) return;
+    if (trimmed === saved.current.trim()) {
+      // Back to what's saved: nothing left to fail.
+      if (live.current && failing.current && inFlight.current === 0) setProblem(null);
+      return;
+    }
     inFlight.current += 1;
     const done = chain.current.then(async () => {
       try {
@@ -269,11 +279,16 @@ export function AutoField({
     chain.current = done.catch(() => undefined);
     track(done);
   };
+  retry.current = () => save(typed.current);
   useEffect(() => {
     live.current = true;
     return () => {
       live.current = false;
-      if (timer.current) clearTimeout(timer.current);
+      // Gone before the pause was over, or with a save that failed: sent (again) now rather than dropped.
+      const unsaved = timer.current !== null || failing.current;
+      if (failing.current) told.current?.(null, () => {});
+      failing.current = false;
+      if (unsaved) retry.current();
     };
   }, []);
   // Its height is its text's, measured again as the text or the field's width changes (Safari has no field-sizing).
@@ -320,6 +335,7 @@ export function AutoField({
           // An emptied field isn't saved, so it shows what is.
           if (!text.trim()) {
             setText(saved.current);
+            if (failing.current) setProblem(null);
             return;
           }
           save(text);

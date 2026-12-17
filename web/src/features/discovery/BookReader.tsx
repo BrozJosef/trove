@@ -14,6 +14,7 @@ import { ArtImage } from "../../ui/art/ArtImage";
 import { coverInk, pageInk } from "../../ui/art/bookArt";
 import { useNameLabel } from "../../ui/art/nameLabel";
 import { Button } from "../../ui/Button";
+import { returnFocus, usingKeys } from "../../ui/quietFocus";
 import { useNarrow } from "../../ui/useNarrow";
 import "./BookReader.css";
 import { AskButton } from "./AskButton";
@@ -21,6 +22,7 @@ import { BookmarkButton } from "./BookmarkButton";
 import { AuthorPlate, ChapterText, Contents, type CwruLine, Scene, SourceNote } from "./BookPages";
 import { cropLike } from "./coverCrop";
 import { PhoneReader } from "./PhoneReader";
+import { FAN_FADE_MS, fanBook, fanPlace, putBack, takeOut, tiltOf, upright } from "./search/fan";
 import { useReaderBook } from "./useReaderBook";
 
 // Book screen B, "the book opens" (docs/design/system.md, "Handoff: the open book"). The book opens over the
@@ -30,7 +32,14 @@ import { useReaderBook } from "./useReaderBook";
 // a time over the whole screen instead (PhoneReader.tsx).
 
 export type BookCard = components["schemas"]["BookCard"];
-export type BookOrigin = { x: number; y: number; width: number; height: number };
+export type BookOrigin = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Pressed in search's fan: the book's tilt there, in degrees; the rest is where it stands upright (search/fan.ts). */
+  tilt?: number;
+};
 
 // The book as drawn at 1440 wide; it scales down to fit, as one object.
 const BOOK_W = 1180;
@@ -475,6 +484,7 @@ function SpreadReader({ bookId, card, origin, onDismiss, onNavigate, chapter, sh
       cancelAnimationFrame(frame);
     };
   }, [ready, book]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it starts once, when ready; level reads only refs and origin
   useEffect(() => {
     let frame = 0;
     // The reader's first frame is slow to draw (its layers, its art). Played before that frame is up, the opening's
@@ -488,8 +498,11 @@ function SpreadReader({ bookId, card, origin, onDismiss, onNavigate, chapter, sh
           // Fitted again as both are now drawn: WebKit can draw the held pose a pixel off what it measured before
           // the first paint (its 3D matrices), and the swap must be exact (book-open test, WebKit 1440 hero).
           if (source && object.current && object.current.dataset.arrive) {
-            fitToCover(object.current, source);
-            cropLikeCover(object.current, source);
+            const element = object.current;
+            level(source, () => {
+              fitToCover(element, source);
+              cropLikeCover(element, source);
+            });
           }
           for (const animation of animationsIn(dialog.current))
             if (animation.playState === "paused") animation.play();
@@ -497,6 +510,11 @@ function SpreadReader({ bookId, card, origin, onDismiss, onNavigate, chapter, sh
           // is let go of its held pose.
           if (shelfBook) delete shelfBook.dataset.under;
           unpinPose(source);
+          // Out of search's fan, once its copy has faded in over it.
+          if (fit.current?.dataset.fan) {
+            const book = fanBook(source);
+            outTimer.current = setTimeout(() => takeOut(book), FAN_FADE_MS);
+          }
           // The pages' contents are drawn now, under the cover, long before it has swung far enough to show them.
           setPagesLater(false);
         }
@@ -515,6 +533,30 @@ function SpreadReader({ bookId, card, origin, onDismiss, onNavigate, chapter, sh
   }, [ready]);
 
   // ---------- Closing: the opening backwards, so the book goes back to its place on the shelf and closes. ----------
+  const outTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Measures against a book in search's fan as if it, and the flight, stood upright (search/fan.ts). Any other book
+   *  is measured as it is. */
+  function level(source: Element | null, measure: () => void) {
+    const book = origin?.tilt === undefined ? null : fanBook(source);
+    const flight = fit.current;
+    if (!book || !flight) {
+      measure();
+      return;
+    }
+    const tilt = flight.style.getPropertyValue("--reader-tilt");
+    flight.style.setProperty("--reader-tilt", "0deg");
+    upright(book, measure);
+    if (tilt) flight.style.setProperty("--reader-tilt", tilt);
+  }
+  /** The flight leans as the book in the fan does, about that book's middle, and straightens as it comes. */
+  function lean(place: BookOrigin) {
+    const flight = fit.current;
+    if (!flight || place.tilt === undefined) return;
+    flight.style.setProperty("--reader-tilt", "0deg");
+    const box = flight.getBoundingClientRect();
+    flight.style.transformOrigin = `${place.x + place.width / 2 - box.left}px ${place.y + place.height / 2 - box.top}px`;
+    flight.style.setProperty("--reader-tilt", `${place.tilt}deg`);
+  }
   const leaving = useRef(false);
   const pressedOff = useRef(false);
 
@@ -524,7 +566,11 @@ function SpreadReader({ bookId, card, origin, onDismiss, onNavigate, chapter, sh
     const element = object.current;
     // Where the book's place on the shelf is now (it kept its room, hidden, while the book was out).
     const shelfBook = document.querySelector<HTMLElement>(".book[data-out]");
-    const place = shelving?.closeTo ?? shelfBook?.getBoundingClientRect() ?? origin;
+    // Opened from search's fan: where that book stands now, and its tilt (the fan may have turned meanwhile).
+    const pressed = document.querySelector<HTMLElement>("[data-reader-source]");
+    const inFan = origin?.tilt === undefined ? null : fanBook(pressed);
+    const place =
+      shelving?.closeTo ?? shelfBook?.getBoundingClientRect() ?? (inFan ? fanPlace(inFan) : origin);
     if (!modal || !element || !place?.width || reduced()) {
       onDismiss();
       return;
@@ -545,19 +591,38 @@ function SpreadReader({ bookId, card, origin, onDismiss, onNavigate, chapter, sh
       if (done) return;
       done = true;
       if (shelfBook) delete shelfBook.dataset.returning;
+      putBack(inFan);
       onDismiss();
     };
+    // The book is back in the fan under its copy as that fades.
+    clearTimeout(outTimer.current);
+    const backIn = (ms: number) => {
+      if (inFan) setTimeout(() => putBack(inFan), Math.max(0, ms - FAN_FADE_MS));
+    };
+    let aimed = false;
     if (element.dataset.arrive) {
       // Still opening: play what has happened so far backwards, from where it is.
-      for (const animation of animationsIn(modal)) animation.reverse();
-    } else if (aim(element, place, FLAT)) {
+      const animations = animationsIn(modal);
+      backIn(Math.max(0, ...animations.map((animation) => Number(animation.currentTime) || 0)));
+      for (const animation of animations) animation.reverse();
+    } else if (
+      (level(pressed, () => {
+        aimed = aim(element, place, FLAT);
+      }),
+      aimed)
+    ) {
       modal.dataset.leave = "true";
+      if (fit.current && origin?.tilt !== undefined) {
+        lean({ ...place, tilt: inFan ? tiltOf(inFan) : origin.tilt });
+        fit.current.dataset.fan = "leave";
+        backIn(CLOSE_MS);
+      }
       // It always lands flat, on the cover as drawn. Still under the pointer (or focused by keys), the shelf book then
       // rises with its own hover transition once it is back (styles.css, .book-rise): landing risen in the flight's
       // perspective never matched the swung shelf cover, and the name moved at the handoff (Josef, 2026-12-09: "do
       // what will look better").
       const landing = shelfBook ?? document.querySelector<HTMLElement>("[data-reader-source]");
-      if (landing) fitLanding(modal, element, landing);
+      if (landing) level(landing, () => fitLanding(modal, element, landing));
     } else {
       finish();
       return;
@@ -577,6 +642,7 @@ function SpreadReader({ bookId, card, origin, onDismiss, onNavigate, chapter, sh
     const modal = dialog.current;
     if (!modal) return;
     const opener = document.activeElement as HTMLElement | null;
+    const openedByKeys = usingKeys();
     const root = document.documentElement;
     const before = { overflow: root.style.overflow, gutter: root.style.scrollbarGutter };
     // The shelf behind stops scrolling, keeping its scrollbar's room so nothing behind the book shifts.
@@ -607,17 +673,25 @@ function SpreadReader({ bookId, card, origin, onDismiss, onNavigate, chapter, sh
     const source = shelfBook ?? document.querySelector<HTMLElement>("[data-reader-source]");
     if (source && !reduced()) pinPose(source);
     const pose = poseOf(source);
-    if (element && origin && aim(element, origin, pose)) {
+    let aimed = false;
+    level(source, () => {
+      aimed = Boolean(element && origin && aim(element, origin, pose));
+    });
+    if (element && origin && aimed) {
       element.dataset.arrive = "true";
+      if (fit.current && origin.tilt !== undefined) fit.current.dataset.fan = "arrive";
       // Until its pictures are in, it waits closed in its place on the shelf, where it looks just like the book it
       // replaced. Even when they are, it holds until its first frame is drawn (the effect on `ready` below starts it).
       for (const animation of animationsIn(modal)) animation.pause();
       // The swing this opening starts from, matched to the shelf book's.
-      if (!reduced()) matchedSwing(element, origin, pose.angle);
-      if (source) {
-        fitToCover(element, source);
-        cropLikeCover(element, source);
-      }
+      level(source, () => {
+        if (!reduced()) matchedSwing(element, origin, pose.angle);
+        if (source) {
+          fitToCover(element, source);
+          cropLikeCover(element, source);
+        }
+      });
+      lean(origin);
       // Until then the shelf book keeps its cover under the reader's: the reader's first frame can come a frame or
       // more after the click (most in Low Power Mode), and hiding the cover at once showed neither for that frame.
       if (shelfBook) shelfBook.dataset.under = "true";
@@ -626,18 +700,22 @@ function SpreadReader({ bookId, card, origin, onDismiss, onNavigate, chapter, sh
     if (!element?.dataset.arrive || reduced()) setPagesLater(false);
     // Once it has arrived the opening is over: pages mounted later (a turn) must not replay its take-over.
     const arrived = (event: AnimationEvent) => {
-      if (event.target === element && event.animationName === "br-move") delete element?.dataset.arrive;
+      if (event.target !== element || event.animationName !== "br-move") return;
+      delete element?.dataset.arrive;
+      delete fit.current?.dataset.fan;
     };
     element?.addEventListener("animationend", arrived);
     return () => {
       element?.removeEventListener("animationend", arrived);
       unpinPose(source);
+      clearTimeout(outTimer.current);
+      putBack(source?.closest<HTMLElement>(".sh-book") ?? null);
       source?.removeAttribute("data-reader-source");
       delete document.querySelector<HTMLElement>(".book[data-under]")?.dataset.under;
       modal.close();
       root.style.overflow = before.overflow;
       root.style.scrollbarGutter = before.gutter;
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      returnFocus(opener, openedByKeys);
     };
   }, [origin]);
 
@@ -657,6 +735,7 @@ function SpreadReader({ bookId, card, origin, onDismiss, onNavigate, chapter, sh
       if (!book || turn) return;
       // A turn means the opening is over, even if its end was never seen (a hidden tab renders no frames).
       if (object.current) delete object.current.dataset.arrive;
+      delete fit.current?.dataset.fan;
       const next = Math.max(0, Math.min(to, last));
       if (next === spread) return;
       // Reduced motion: no turn, the spread just changes with a short fade.

@@ -935,16 +935,18 @@
   }
 }
 
-/* The small grey lines that can sit on the floor's dots get a white highlight hugging the words, no box (Josef,
-   2026-12-13): the password hint and the line under Create account. */
+/* The small grey lines that can sit on the floor's dots get a half-white highlight hugging the words, no box
+   (Josef, 2026-12-13; half opacity 2026-12-14): the password hint, the line under Create account, and the code
+   pages' lines above and below the form. */
 .auth-form .field > small {
   justify-self: start;
   padding: 0 var(--s-1);
-  background: var(--white);
+  background: color-mix(in srgb, var(--white) 50%, transparent);
 }
-.auth .legal-agree > span {
+.auth .legal-agree > span,
+.auth-hug {
   padding: 1px var(--s-1);
-  background: var(--white);
+  background: color-mix(in srgb, var(--white) 50%, transparent);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }

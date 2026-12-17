@@ -19,6 +19,7 @@ from trove.discovery.models import (
     SearchResponse,
     ThemeShelf,
     ThemeShelves,
+    VisitorSearches,
     WordsResponse,
 )
 from trove.discovery.service import librarian_recommendation, librarians_pick, search_books
@@ -81,12 +82,13 @@ async def pick(
 
 @router.get("/examples", response_model=ExamplesResponse)
 async def search_examples(
-    user: dict = Depends(get_current_user),
+    user: dict | None = Depends(get_reader),
     database: AsyncDatabase = Depends(get_database),
 ) -> ExamplesResponse:
-    """The search prompt's examples, in order: each at most 24 characters and finding a book this member can
-    open. One shows every 5 seconds."""
-    return ExamplesResponse(examples=hand.examples(await hand.shelf(database), asker_id=user["_id"]))
+    """The search prompt's examples, in order: each at most 24 characters and finding a book this reader can
+    open. One shows every 5 seconds. Open to visitors, like the word match."""
+    asker_id = user["_id"] if user else None
+    return ExamplesResponse(examples=hand.examples(await hand.shelf(database), asker_id=asker_id))
 
 
 @router.get("/words", response_model=WordsResponse)
@@ -102,6 +104,20 @@ async def words(
     (Josef, 2026-12-14)."""
     asker_id = user["_id"] if user else None
     return WordsResponse(**hand.words(await hand.shelf(database), q, thread, asker_id=asker_id))
+
+
+@router.get("/visitor-searches", response_model=VisitorSearches)
+async def visitor_searches(
+    request: Request,
+    user: dict | None = Depends(get_reader),
+    database: AsyncDatabase = Depends(get_database),
+) -> VisitorSearches:
+    """Whether a visitor has searches left today, so search can open on the way to join rather than start a search it
+    can't finish (Josef, 2026-12-15). Counts nothing. A member is never out here: theirs is an hourly limit."""
+    if user:
+        return VisitorSearches(spent=False)
+    wait = await visitors.visitor_wait(database, request, visitors.visitor_of(request))
+    return VisitorSearches(spent=wait is not None, retry_after=wait)
 
 
 def _sse(event: dict) -> str:
@@ -156,11 +172,12 @@ async def librarian(
     # A visitor's cookie names their browser's count; a new browser gets one with this answer.
     visitor = None if user else visitors.visitor_of(request)
     minted = None if user or visitor else visitors.new_visitor()
-    rerun = body.question is not None
+    refining = None if body.question is None else (body.need, thread_ids, body.question)
+    free = bool(refining and visitor) and await visitors.has_free_rerun(database, visitor, *refining)
     if counted and user:
         await hand.check_librarian_calls(database, user["_id"])
     elif counted:
-        await visitors.check_visitor_search(database, request, visitor, rerun=rerun)
+        await visitors.check_visitor_search(database, request, visitor, rerun=free)
     dealt = hand.words(snapshot, " ".join(filter(None, [body.need, reply])), thread_ids, asker_id=asker_id)
 
     async def events():
@@ -180,6 +197,10 @@ async def librarian(
         )
         try:
             async for event in stream:
+                if event["type"] == "refine" and not user:
+                    await visitors.offer_refine(
+                        database, visitor or minted, body.need, thread_ids, event["question"]
+                    )
                 if event["type"] == "words":
                     # The same hand as /words deals, threads and all.
                     event = {"type": "words", "book_ids": dealt["book_ids"]}
@@ -189,6 +210,7 @@ async def librarian(
                     if counted and not event.get("failed") and user:
                         await hand.count_librarian_call(database, user["_id"])
                     elif counted and not event.get("failed"):
+                        rerun = free and await visitors.use_free_rerun(database, visitor, *refining)
                         await visitors.count_visitor_search(database, request, visitor or minted, rerun=rerun)
                     event = {"type": "done", "decision": event["decision"]} | (
                         {"failed": True} if event.get("failed") else {}

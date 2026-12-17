@@ -54,12 +54,15 @@ ROUTERS = [
     discovery_router,
 ]
 
+# Each must be safe to run twice over: notify_once and the outbox's lease see that no email goes out twice.
+JOBS = [meetings_service.send_reminders, notification_service.send_due]
+
 # The app won't start at all with canned AI replies anywhere but on a developer's machine.
 ensure_scripted_allowed(get_settings())
 # Uvicorn's own logger, so the line shows in the terminal beside its startup messages.
 logging.getLogger("uvicorn.error").info(describe_ai(get_settings()))
 
-app = FastAPI(title="Trove API", lifespan=make_lifespan(INDEX_SETUPS))
+app = FastAPI(title="Trove API", lifespan=make_lifespan(INDEX_SETUPS, JOBS))
 register_error_handlers(app)
 for router in ROUTERS:
     app.include_router(router)
@@ -83,8 +86,8 @@ async def private_responses(request: Request, call_next):
 
 @app.middleware("http")
 async def email_outbox(request: Request, call_next):
-    """Requests keep failed emails moving: there is no scheduler, so each process looks at the outbox at most
-    once a minute, after a request, in the background (notifications.service.send_due_soon)."""
+    """Requests keep failed emails moving: each process looks at the outbox at most once a minute, after a
+    request, in the background (notifications.service.send_due_soon). JOBS also looks on a timer."""
     response = await call_next(request)
     database = getattr(request.app.state, "database", None)
     if database is not None and getattr(request.app.state, "database_ready", False):

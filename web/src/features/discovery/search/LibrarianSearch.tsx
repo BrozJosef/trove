@@ -9,6 +9,7 @@ import { reducedMotion } from "../../interview/librarian/pen";
 import type { BookCard, BookOrigin } from "../BookReader";
 import { BookReader } from "../BookReader";
 import { loadBook } from "../bookPreload";
+import { fanBook, fanPlace } from "./fan";
 import { glide } from "./glide";
 import { settleFlat, unsettle } from "./HeroBook";
 import { Prompt } from "./Prompt";
@@ -45,7 +46,9 @@ function Magnifier() {
 }
 
 function originOf(element: HTMLElement): BookOrigin {
-  const box = (element.closest(".sh-book") ?? element).getBoundingClientRect();
+  const inFan = fanBook(element);
+  if (inFan) return fanPlace(inFan);
+  const box = element.getBoundingClientRect();
   return { x: box.x, y: box.y, width: box.width, height: box.height };
 }
 
@@ -469,6 +472,7 @@ export function LibrarianSearch({
           keyboard={keyboard}
           typed={Boolean(search.text)}
           onJoin={join}
+          onOpen={openBook}
         />
       )}
       {roundTwo && !joining && (

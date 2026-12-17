@@ -15,6 +15,7 @@ A word-match result explains itself one of three ways (Josef, 2026-12-09), with 
 """
 
 import re
+from functools import lru_cache
 
 from trove.books.service import chapter_text
 from trove.discovery import instant
@@ -39,24 +40,43 @@ _PAUSE = re.compile(r"[,;:]\s|\s[\u2014\u2013-]\s")
 def marks_in(text: str, matched: set[str]) -> list[list[int]]:
     """The spans of `text` whose words are among the `matched` stems: "pre-med" whole when "premed" matched, and
     "medical device" when its one word, "medtech", did (instant.PHRASES)."""
-    tokens = list(_TOKEN.finditer(text))
+    tokens = _tokens(text)
     found = []
     i = 0
     while i < len(tokens):
-        if i + 1 < len(tokens):
-            one = instant.PHRASES.get(
-                f"{instant.fold(tokens[i].group())} {instant.fold(tokens[i + 1].group())}"
-            )
-            if one and instant.stem(one) in matched:
-                found.append([tokens[i].start(), tokens[i + 1].end()])
-                i += 2
-                continue
-        parts = instant.words(tokens[i].group())
+        start, end, whole, parts, phrase = tokens[i]
+        if phrase is not None and phrase in matched:
+            found.append([start, tokens[i + 1][1]])
+            i += 2
+            continue
         # A hyphenated word matches whole or by every part: "pre-fill" isn't "pre-med" for sharing "pre".
-        if instant.stem("".join(parts)) in matched or all(instant.stem(p) in matched for p in parts):
-            found.append([tokens[i].start(), tokens[i].end()])
+        if whole in matched or all(part in matched for part in parts):
+            found.append([start, end])
         i += 1
     return found
+
+
+# Kept for the shelf's sentences: every key typed looks through the same ones again.
+@lru_cache(maxsize=20_000)
+def _tokens(text: str) -> tuple[tuple[int, int, str, tuple[str, ...], str | None], ...]:
+    """Each word of a sentence: where it starts and ends, its stem, its hyphenated parts' stems, and the stem of the
+    one word it and the next stand for, if they do."""
+    tokens = list(_TOKEN.finditer(text))
+    folded = [instant.fold(token.group()) for token in tokens]
+    found = []
+    for i, token in enumerate(tokens):
+        one = instant.PHRASES.get(f"{folded[i]} {folded[i + 1]}") if i + 1 < len(tokens) else None
+        parts = instant.words(token.group())
+        found.append(
+            (
+                token.start(),
+                token.end(),
+                instant.stem("".join(parts)),
+                tuple(instant.stem(part) for part in parts),
+                instant.stem(one) if one else None,
+            )
+        )
+    return tuple(found)
 
 
 def _cut_end(text: str, limit: int) -> int:
