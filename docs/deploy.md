@@ -5,23 +5,42 @@ Nothing secret is in this file, and nothing secret may be added: this repository
 
 ## Two repositories: how a change goes live
 
+| | `r6vie/senior_capstone` | `BrozJosef/trove` |
+|---|---|---|
+| **What it is** | Where everyone works: branches, issues, pull requests, reviews | An exact copy of the team's `main`, which Render puts live on trovelibrary.com |
+| **Who writes to it** | Everyone, through pull requests | Only the copy job. No person and no agent |
+
 ```
 pull request merged into main (r6vie/senior_capstone)
-   -> its checks pass on main                      about 15 minutes
-   -> copied to BrozJosef/trove by sync-live.yml   every 5 minutes, often later when GitHub is busy
-   -> Render builds and switches over              5 to 10 minutes
+   -> the checks "api" and "web" pass on main      about 5 to 15 minutes
+   -> "copy-to-live" in ci.yml copies it           seconds
+   -> Render builds and switches over              1 to 10 minutes
 ```
 
 A merge into the team's `main` is a release (Josef, 2026-12-16). If the checks fail on `main`, nothing is copied. If
 the build fails, the old version keeps running. Nobody presses a button.
 
-- **Never commit or merge into `BrozJosef/trove` directly.** If the two drift apart, the copy stops with an error
-  until the extra commits are in the team's `main` too.
-- **Copy at once:** `gh workflow run sync-live.yml -R BrozJosef/trove` (Josef).
-- **Pause releases:** `gh workflow disable sync-live.yml -R BrozJosef/trove`, and `enable` to resume (Josef). GitHub
-  also turns scheduled jobs off by itself after 60 days without activity in that repository.
-- **Changes to `.github/workflows/`** can't be copied by that job. After merging one, Josef pushes by hand:
-  `git push https://github.com/BrozJosef/trove.git origin/main:main`. Until then, nothing else is copied either.
+**For everyone, and every agent:**
+
+- **Work only in `r6vie/senior_capstone`.** Your clone's `origin` must be it (`git remote -v`). Don't clone the live
+  repository to work in, and don't open branches, issues or pull requests there.
+- **Never push, merge or commit to `BrozJosef/trove`,** not even a small or urgent fix, and not if GitHub lets you. If
+  the two drift apart, copying stops for everyone until the extra commits are in the team's `main` too.
+- **Never touch the copy's key.** `LIVE_REPO_DEPLOY_KEY` is a secret in the team's repository that can write to the
+  live one. Only the `copy-to-live` job uses it. Don't use it in another job, print it, replace it or delete it.
+- **Don't change how releases work without Josef's yes:** the two workflow files, the checks `copy-to-live` waits for,
+  `render.yaml`, and the `LIVE_PAUSED` setting.
+- **Don't force anything when a copy fails.** Read the job's message and tell your human, who tells Josef.
+
+**For Josef** (these need his account):
+
+- **Copy at once, if the job didn't:** re-run it in the team's **Actions**, or `gh workflow run sync-live.yml -R
+  BrozJosef/trove`. That workflow is the backup: it looks every few minutes when GitHub's timer runs, which it often
+  doesn't, and it can't copy changes to `.github/workflows/`.
+- **Pause releases:** `gh variable set LIVE_PAUSED --body true -R r6vie/senior_capstone` and `gh workflow disable
+  sync-live.yml -R BrozJosef/trove`. To resume, set it to `false`, `enable` the workflow, and run it once.
+- **If the key may have been seen:** delete it in `BrozJosef/trove` → **Settings → Deploy keys**. Copying then stops
+  until a new one is made there, with write access, and stored as `LIVE_REPO_DEPLOY_KEY`.
 - **Check it arrived:** `https://trovelibrary.com/api/health` must answer `{"ok":true,"database":true}`, then open the
   page that changed.
 - **Undo a change:** revert its pull request and merge the revert. If the site is badly broken, Josef can go back at
@@ -85,8 +104,8 @@ then in spam and the school's quarantine.
 **Everyone gets "Too many attempts".** The app is seeing one address for everybody, so `TRUSTED_PROXY_HOPS` is wrong.
 A shared network, such as a classroom, also counts as one address.
 
-**A merged change isn't live.** Check, in order: the checks on the team's `main`, the latest "Copy main to the live
-site" run in `BrozJosef/trove` → **Actions**, then Render → **Events**.
+**A merged change isn't live.** Check, in order: the checks and the "copy-to-live" job on the team's
+`main` (**Actions**), then Render → **Events**.
 
 ## Looking after it
 

@@ -10,7 +10,9 @@ video call with its author. The site is live at https://trovelibrary.com.
 ## Before you build anything
 
 Nobody is assigned tasks, so each agent is responsible for judging whether its change belongs. **A merge to `main`
-goes live by itself.**
+goes live by itself.** Work only in `r6vie/senior_capstone`. Never push, commit or open anything in `BrozJosef/trove`:
+it is the copy the live site is built from, and only an automatic job writes to it
+([how](docs/deploy.md#two-repositories-how-a-change-goes-live)).
 
 1. **Stop and think first.** Who needs this, where does it fit in what they are already doing, and does it already
    exist? Walk that part of the running app before writing code.

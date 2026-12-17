@@ -7,6 +7,10 @@ Since the December demo nobody is assigned anything: anyone may pick up anything
 change is thought through before it is built, fits what is already there, and doesn't surprise the others.
 **Every merge to `main` goes live on trovelibrary.com by itself, usually within half an hour.**
 
+**There are two repositories, and you work in one.** `r6vie/senior_capstone` is where all work happens.
+`BrozJosef/trove` is an exact copy that the live site is built from, and only an automatic job writes to it. See
+[docs/deploy.md](docs/deploy.md#two-repositories-how-a-change-goes-live).
+
 ## The rules
 
 1. **Think before you build, and say what you think.** See [Before you build](#before-you-build).
@@ -136,8 +140,8 @@ organised, not who may edit it.
 
 **Files everyone touches** (keep the change small and mention it in the pull request): `api/trove/main.py`,
 `api/trove/core/*`, `api/tests/conftest.py`, `api/tests/fakes.py`, `web/src/app/App.tsx`, `web/src/ui/*`,
-`docs/design/system.md`, `CLAUDE.md`, `CONTRIBUTING.md` and `scripts/*`. After a change to `.github/workflows/`
-nothing more goes live until Josef copies it by hand, so ask him before merging one.
+`docs/design/system.md`, `CLAUDE.md`, `CONTRIBUTING.md` and `scripts/*`. Anything in
+`.github/workflows/` changes how releases work, so it needs Josef's yes before it merges.
 
 ## The API contract
 
@@ -234,6 +238,9 @@ them from colliding with each other and with teammates.
 - Commit `.env`, API keys, connection strings or personal data.
 - Use `git push --force` on `main` or on someone else's branch (on your own, use `--force-with-lease`).
 - Push straight to `main`, even though GitHub may let you.
+- Push, commit, or open a branch or pull request in `BrozJosef/trove`, the live copy, whatever the hurry. A fix goes
+  through the team's `main` like everything else.
+- Use, print, replace or delete `LIVE_REPO_DEPLOY_KEY`, or add it to another workflow or job.
 - Merge or rebase onto a teammate's unmerged branch. Wait until it reaches `main`.
 - Disable, skip or weaken a test or check to make it pass. Fix the cause, or ask your human.
 - Add a dependency without saying why in the PR. Prefer what's already installed.

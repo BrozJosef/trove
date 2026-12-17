@@ -56,3 +56,40 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+
+  # The release: once both checks pass on the team's main, copy it to BrozJosef/trove, which Render puts live on
+  # trovelibrary.com (docs/deploy.md, "Two repositories"). The only use of LIVE_REPO_DEPLOY_KEY; never use it elsewhere.
+  copy-to-live:
+    needs: [api, web]
+    if: github.repository == 'r6vie/senior_capstone' && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.LIVE_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency: copy-to-live
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Copy this commit to the live repository
+        env:
+          DEPLOY_KEY: ${{ secrets.LIVE_REPO_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          LIVE: git@github.com:BrozJosef/trove.git
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/live
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/live -o IdentitiesOnly=yes"
+          git fetch --no-tags "$LIVE" main
+          live=$(git rev-parse FETCH_HEAD)
+          if git merge-base --is-ancestor "$GITHUB_SHA" "$live"; then
+            echo "The live repository already has this commit."
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor "$live" "$GITHUB_SHA"; then
+            echo "::error::The live repository has commits the team's main lacks. Bring them into main through a pull request; never force this."
+            exit 1
+          fi
+          git push "$LIVE" "$GITHUB_SHA:refs/heads/main"
