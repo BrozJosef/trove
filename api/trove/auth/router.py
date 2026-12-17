@@ -51,6 +51,7 @@ from trove.auth.service import (
     too_many_attempts,
 )
 from trove.auth.verification import (
+    SIGNUP_ANSWERS,
     check_reset_code,
     is_verified,
     new_verification,
@@ -86,6 +87,9 @@ async def signup(
         "is_active": True,
         "created_at": now,
     }
+    if data.who is not None:
+        who = data.who.model_dump(exclude_none=True)
+        user |= {"affiliations": [who.pop("affiliation")], **who}
     code = None
     if get_settings().verification_required:
         code, record = new_verification(user["_id"], now)
@@ -178,6 +182,7 @@ async def reset_password(
     # The code came to the address, so it proves the address as a sign-up code would: an account still waiting
     # for its code is verified here, not sent a second one. The password is the inbox owner's new one, so
     # whatever a contested sign-up set is gone already.
+    await database.users.update_one({"_id": user_id, "contested": True}, {"$unset": SIGNUP_ANSWERS})
     await database.users.update_one(
         {"_id": user_id},
         {
@@ -260,7 +265,7 @@ async def update_my_context(
     user: dict = Depends(get_current_user),
     database: AsyncDatabase = Depends(get_database),
 ) -> UserResponse:
-    """Record student, alumni or not-part-of-CWRU, and founder context. It never restricts who the member can meet."""
+    """Record student, alumni or not-part-of-CWRU. It never restricts who the member can meet."""
     changes = await set_member_context(database, user["_id"], data)
     return public_user({**user, **changes})
 

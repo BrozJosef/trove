@@ -20,6 +20,9 @@ RESEND_SECONDS = 60
 # However many addresses ask (sign-up again, or "send a new code"), one inbox gets at most this many codes an hour.
 CODES_PER_EMAIL = 5
 CODES_PER_EMAIL_SECONDS = 3600
+# "Who are you?" as sign-up stored it: on a contested account it may be a stranger's, and program and class year
+# print on the book, so it goes with their password.
+SIGNUP_ANSWERS = dict.fromkeys(("role", "affiliations", "program", "class_year", "city"), "")
 
 
 def is_verified(user: dict) -> bool:
@@ -124,7 +127,8 @@ async def check_code(
         user["verification"]["code_hash"], code_digest(user["_id"], code)
     ):
         return None
-    dropped = {"password_hash": "", "contested": ""} if user.get("contested") else {"contested": ""}
+    contested = user.get("contested")
+    dropped = {"password_hash": "", "contested": "", **SIGNUP_ANSWERS} if contested else {"contested": ""}
     await database.users.update_one(
         {"_id": user["_id"]}, {"$set": {"verified": True}, "$unset": {"verification": "", **dropped}}
     )

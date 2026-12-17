@@ -389,7 +389,7 @@ async def time_zone_of(database: AsyncDatabase, user_id: str) -> ZoneInfo:
 
 async def set_member_context(database: AsyncDatabase, user_id: str, context: MemberContextUpdate) -> dict:
     """Save member-supplied context without inferring it from the email address."""
-    changes = context.model_dump()
+    changes = context.model_dump(exclude_none=True)
     await database.users.update_one({"_id": user_id}, {"$set": changes})
     return changes
 

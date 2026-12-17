@@ -188,7 +188,7 @@ export interface paths {
         get?: never;
         /**
          * Update My Context
-         * @description Record student, alumni or not-part-of-CWRU, and founder context. It never restricts who the member can meet.
+         * @description Record student, alumni or not-part-of-CWRU. It never restricts who the member can meet.
          */
         put: operations["update_my_context_auth_me_context_put"];
         post?: never;
@@ -2470,14 +2470,14 @@ export interface components {
         };
         /**
          * MemberContextUpdate
-         * @description How the member relates to CWRU (student, alumni, both, or not part of CWRU), plus founder status.
-         *     Neither limits who they can meet.
+         * @description How the member relates to CWRU (student, alumni, both, or not part of CWRU). It doesn't limit who they can
+         *     meet. Founder is no longer asked: left out, a stored value stays.
          */
         MemberContextUpdate: {
             /** Affiliations */
             affiliations: ("current_student" | "alumni" | "not_cwru")[];
             /** Founder */
-            founder: boolean;
+            founder?: boolean | null;
         };
         /** Message */
         Message: {
@@ -3101,6 +3101,7 @@ export interface components {
             first_name: string;
             /** Last Name */
             last_name: string;
+            who?: components["schemas"]["WhoAreYou"] | null;
         };
         /** SkipRequest */
         SkipRequest: {
@@ -3389,6 +3390,29 @@ export interface components {
             spent: boolean;
             /** Retry After */
             retry_after?: number | null;
+        };
+        /**
+         * WhoAreYou
+         * @description What "Who are you?" asks before there's an account. Trove is for CWRU students and alumni, so there is no
+         *     "no" to send. A soft block: the answer is the person's own word.
+         */
+        WhoAreYou: {
+            /** City */
+            city?: string | null;
+            /** Program */
+            program?: string | null;
+            /** Class Year */
+            class_year?: number | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "student" | "professional";
+            /**
+             * Affiliation
+             * @enum {string}
+             */
+            affiliation: "current_student" | "alumni";
         };
         /** WordsEvent */
         WordsEvent: {

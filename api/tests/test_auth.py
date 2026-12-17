@@ -271,13 +271,12 @@ async def test_members_with_no_cwru_tie_say_so(client):
     assert changed.json()["affiliations"] == ["alumni"]
 
 
-async def test_member_context_needs_an_affiliation_and_explicit_founder_status(client):
+async def test_member_context_needs_an_affiliation(client):
     headers = auth(await sign_in(client))
     for body in (
         {"affiliations": [], "founder": False},
         {"affiliations": ["student"], "founder": False},
         {"affiliations": ["alumni", "alumni"], "founder": False},
-        {"affiliations": ["alumni"]},
         {"affiliations": ["not_cwru", "alumni"], "founder": False},
         {"affiliations": ["current_student", "not_cwru"], "founder": False},
     ):
